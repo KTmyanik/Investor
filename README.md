@@ -38,6 +38,9 @@ Ayarlar (eşikler, geçmiş uzunluğu, seriler): `config/settings.yaml`.
 
 ## Web arayüzü
 
+En kolayı: `Investor.bat` dosyasına çift tıkla. Uygulama başlar ve tarayıcıda kendiliğinden açılır;
+açılan pencere kapanınca uygulama durur. Zaten çalışıyorsa yalnızca tarayıcıyı açar. Elle başlatmak için:
+
 ```powershell
 .venv\Scripts\streamlit run src/investor/app.py
 ```
