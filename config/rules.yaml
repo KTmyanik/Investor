@@ -91,6 +91,11 @@ stock_filters:
   min_price_history_days: 250
   exclude_loss_makers: true          # son 12 ay net kâr negatif olanlar
   exclude_negative_equity: true      # son bilançoda özsermayesi sıfır ya da negatif olanlar
+  exclude_markets: [YAKIN İZLEME PAZARI]                   # KAP'taki pazar adı
+  # VBTS tedbirleri: aciga_satis_kredi (normal alım satımı engellemez, raporda uyarı olur),
+  # brut_takas, emir_paketi, tek_fiyat. Süresi biten tedbir kendiliğinden düşer.
+  exclude_measures: [brut_takas, emir_paketi, tek_fiyat]
+  measures_max_age_days: 3           # pazar ve tedbir verisi bundan eskiyse raporda uyar
 # Faizsiz tercihte dışlanan sektörler. YAKLAŞIK bir filtredir; asıl ölçüt BIST Katılım
 # endeksi üyeliğidir ve elimizde bu liste yok.
 faizsiz_exclude_sectors: [Bankacılık, Sigorta, Fin.Kiralama ve Faktoring, Aracı Kurumlar]

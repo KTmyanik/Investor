@@ -20,6 +20,7 @@ import yaml
 
 from .. import store
 from ..config import ROOT
+from ..sources.kap import MEASURE_LABELS
 from ..sources.prices import to_yahoo
 from . import allocation as A
 from . import data as D
@@ -94,7 +95,7 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
     # 3) Hisse tarama ve skorlama
     label, fw = strategy_weights(profile, rules)
     audit.append(f"Strateji: {label}")
-    stocks = D.load_stocks(con)
+    stocks = D.load_stocks(con, as_of)
     pm = D.price_metrics(con, [to_yahoo(s) for s in stocks["symbol"]], as_of)
     pm["symbol"] = pm["yahoo"].str.removesuffix(".IS")
     fm = D.financial_metrics(con, stocks["symbol"].tolist())
@@ -111,6 +112,10 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
     # 5) Portföy
     b = build(w3, buffer, profile, rules, scored, funds_ok, fw)
     audit += b.notes
+    b.warnings += measure_warnings(b.positions, scored)
+    dates = D.data_as_of(con)
+    if w := measures_age_warning(dates["pazar_tedbir"], rules, as_of):
+        b.warnings.append(w)
     allocated = sum(b.weights.values())
     if allocated < 99.5:
         b.warnings.append(
@@ -124,7 +129,7 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
 
     return {
         "olusturma": dt.datetime.now().isoformat(timespec="seconds"),
-        "veri_tarihleri": D.data_as_of(con),
+        "veri_tarihleri": dates,
         "profil": profile.model_dump(),
         "risk": risk.model_dump(),
         "dagilim": {
@@ -142,6 +147,24 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
         "karar_izi": audit,
         "uyarilar": b.warnings + (analysis.get("uyarilar") or []),
     }
+
+
+def measure_warnings(positions: list[dict], scored) -> list[str]:
+    """Önerilen hisselerde süren, elemeyi gerektirmeyen tedbirler."""
+    held = {p["kod"] for p in positions if p["tur"] == "hisse"}
+    hit = scored[scored["symbol"].isin(held) & scored["measure"].notna()]
+    return [f"{r.symbol}: Borsa İstanbul tedbiri var, {MEASURE_LABELS[r.measure]} "
+            f"(son gün {r.measure_end:%d.%m.%Y})" for r in hit.itertuples()]
+
+
+def measures_age_warning(updated: str | None, rules: dict[str, Any], as_of: dt.date | None = None) -> str | None:
+    if not updated:
+        return "Pazar ve tedbir verisi (KAP) hiç alınmamış; Yakın İzleme ve tedbir filtresi çalışmadı. Verileri güncelle."
+    age = ((as_of or dt.date.today()) - dt.date.fromisoformat(updated)).days
+    if age > rules["stock_filters"]["measures_max_age_days"]:
+        return (f"Pazar ve tedbir verisi (KAP) {age} günlük; Yakın İzleme ve tedbir filtresi güncel olmayabilir. "
+                "Verileri güncelle.")
+    return None
 
 
 def _records(df, cols: list[str]) -> list[dict]:

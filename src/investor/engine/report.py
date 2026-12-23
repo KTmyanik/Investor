@@ -70,7 +70,7 @@ def render(r: dict[str, Any]) -> str:
     L.append(f"Oluşturma: {r['olusturma']}  ")
     vt = r["veri_tarihleri"]
     L.append(f"Veri tarihleri: fiyatlar {vt['fiyatlar']}, fonlar {vt['fonlar']}, bilançolar {vt['bilancolar']}, "
-             f"makro {vt['makro'] or 'yok'}")
+             f"pazar ve tedbirler {vt.get('pazar_tedbir') or 'yok'}, makro {vt['makro'] or 'yok'}")
     L += ["", "## Profil ve risk sınıfı", ""]
     L.append(f"**Risk sınıfı: {risk['risk_class']} / 7** (puan {risk['score']})  ")
     L.append(f"Strateji: {r['strateji']['etiket']} · Getiri ölçütü: {prof['getiri_olcutu']} · "

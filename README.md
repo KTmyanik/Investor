@@ -22,13 +22,14 @@ EVDS (TCMB makro verileri) için ücretsiz anahtar: evds3.tcmb.gov.tr'ye kaydol,
 .venv\Scripts\python -m investor.update
 ```
 
-Belirli adımlar için: `--only stocks,prices,financials,funds,macro`.
+Belirli adımlar için: `--only stocks,kap,prices,financials,funds,macro`.
 İlk çalıştırma geçmişi çektiği için uzun sürer; sonrakiler yalnızca eksik günleri çeker.
 Veriler `data/investor.duckdb` dosyasında tutulur, her çalıştırmanın sonucu `fetch_log` tablosuna yazılır.
 
 | Adım | Kaynak | İçerik |
 |---|---|---|
 | stocks | İş Yatırım Temel Değerler | Tüm BIST hisseleri: sektör, piyasa değeri, halka açıklık, F/K, PD/DD, FD/FAVÖK |
+| kap | KAP | Hisselerin pazarı (Yıldız, Ana, Yakın İzleme …) ve Borsa İstanbul'un VBTS tedbirleri (brüt takas vb.) |
 | prices | Yahoo Finance | Hisse, endeks ve kur günlük fiyatları (gecikmeli) |
 | financials | İş Yatırım MaliTablo | Son 8 çeyreğin bilanço ve gelir tablosu |
 | funds | TEFAS | Yatırım fonları ve borsa yatırım fonları: fiyat, büyüklük, yatırımcı sayısı, portföy dağılımı |

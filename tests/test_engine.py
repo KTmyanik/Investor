@@ -1,6 +1,8 @@
 """Kural motoru testleri — veritabanı gerektirmez, küçük sentetik verilerle çalışır."""
 from __future__ import annotations
 
+import datetime as dt
+
 import pandas as pd
 import pytest
 
@@ -10,6 +12,7 @@ from investor.engine import scoring as S
 from investor.engine.portfolio import _cap, apply_amounts, build, select_stocks
 from investor.engine.profile import Profile, risk_class, strategy_weights
 from investor.engine.rules import ASSET_CLASSES, load_rules
+from investor.engine.run import measure_warnings, measures_age_warning
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +103,8 @@ def stock_frame(n: int = 12) -> pd.DataFrame:
         rows.append({
             "symbol": f"S{i:02d}", "name": f"Şirket {i}", "sector": "Banka" if i < 3 else f"Sektor{i % 4}",
             "market_cap_mn_try": 20000 + i, "free_float_pct": 30, "history_days": 500,
-            "avg_turnover_3m": 1e8, "net_income_ttm": 1e9, "equity": 5e9, "last_price": 10 + i,
+            "avg_turnover_3m": 1e8, "net_income_ttm": 1e9, "equity": 5e9, "market": "YILDIZ PAZAR", "measure": None,
+            "measure_end": None, "last_price": 10 + i,
             "pe": 5 + i, "pb": 1 + i / 10, "ev_ebitda": 4 + i, "roe": 0.1 + i / 100, "ebitda_margin": 0.2,
             "nd_ebitda": 1.0, "current_ratio": 1.5, "fx_pos_equity": 0, "equity_assets": None,
             "rev_growth": 0.3, "ni_growth": 0.2, "ret_12_1": i / 10, "ret_6m": i / 20,
@@ -130,6 +134,34 @@ def test_screen_negative_equity(rules):
         "S00": "Özsermaye negatif", "S01": "Özsermaye negatif"}
     off = {**rules, "stock_filters": {**rules["stock_filters"], "exclude_negative_equity": False}}
     assert len(S.screen(df, profile(), off)[0]) == 12
+
+
+def test_screen_market_and_measures(rules):
+    df = stock_frame()
+    df.loc[0, "market"] = "YAKIN İZLEME PAZARI"
+    df.loc[1:4, "measure"] = ["brut_takas", "emir_paketi", "tek_fiyat", "aciga_satis_kredi"]
+    df.loc[5, "market"] = None  # pazarı bilinmeyen hisse elenmez; veri yoksa rapor uyarır
+    passed, rejected = S.screen(df, profile(), rules)
+    assert dict(zip(rejected.symbol, rejected.elenme_nedeni)) == {
+        "S00": "Dışlanan pazar: YAKIN İZLEME PAZARI", "S01": "Tedbirli: brüt takas",
+        "S02": "Tedbirli: emir paketi", "S03": "Tedbirli: tek fiyat"}
+    assert "S04" in set(passed.symbol)
+
+
+def test_light_measure_is_reported_only_for_selected_stocks():
+    df = stock_frame()
+    df["measure"] = df["measure"].astype(object)
+    df.loc[[4, 5], "measure"] = "aciga_satis_kredi"
+    df["measure_end"] = pd.Timestamp("2027-01-15")
+    w = measure_warnings([{"kod": "S04", "tur": "hisse"}, {"kod": "S06", "tur": "hisse"}], df)
+    assert w == ["S04: Borsa İstanbul tedbiri var, açığa satış ve kredili işlem yasağı (son gün 15.01.2027)"]
+
+
+def test_measures_age_warning(rules):
+    today = dt.date(2026, 12, 23)
+    assert "hiç alınmamış" in measures_age_warning(None, rules, today)
+    assert measures_age_warning("2026-12-20", rules, today) is None
+    assert "4 günlük" in measures_age_warning("2026-12-19", rules, today)
 
 
 def test_screen_faizsiz_excludes_banks(rules):

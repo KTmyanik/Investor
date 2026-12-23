@@ -17,21 +17,37 @@ import duckdb
 import numpy as np
 import pandas as pd
 
+from ..sources.kap import MEASURE_LABELS
 from ..sources.tefas import classify_fund
 
 TRADING_DAYS = 252
 
 
 # --- Hisse evreni ----------------------------------------------------------------------
-def load_stocks(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+def load_stocks(con: duckdb.DuckDBPyConnection, as_of: dt.date | None = None) -> pd.DataFrame:
+    """Hisse evreni. measure: süren ya da ilan edilmiş en ağır VBTS tedbiri; measure_end: son günü."""
+    as_of = as_of or dt.date.today()
     return con.execute("""
+        WITH active AS (
+            SELECT symbol, measure, max(end_date) AS end_date
+            FROM stock_measures
+            WHERE end_date >= $as_of AND CAST(published_at AS DATE) <= $as_of
+            GROUP BY symbol, measure
+        ), worst AS (
+            SELECT symbol, arg_max(measure, list_position($order, measure)) AS measure,
+                   arg_max(end_date, list_position($order, measure)) AS measure_end
+            FROM active GROUP BY symbol
+        )
         SELECT s.symbol, s.name, s.sector, s.market_cap_mn_try, s.free_float_pct,
+               m.market, w.measure, w.measure_end,
                r.pe, r.pb, r.ev_ebitda, r.last_period AS ratio_period
         FROM stocks s
+        LEFT JOIN stock_markets m ON m.symbol = s.symbol
+        LEFT JOIN worst w ON w.symbol = s.symbol
         LEFT JOIN stock_ratios r
           ON r.symbol = s.symbol
          AND r.snapshot_date = (SELECT max(snapshot_date) FROM stock_ratios)
-    """).df()
+    """, {"as_of": as_of, "order": list(MEASURE_LABELS)}).df()
 
 
 # --- Fiyat ölçütleri ---------------------------------------------------------------------
@@ -249,5 +265,7 @@ def data_as_of(con: duckdb.DuckDBPyConnection) -> dict[str, str | None]:
         "oranlar": one("SELECT max(snapshot_date) FROM stock_ratios"),
         "bilancolar": max((r[0] for r in con.execute("SELECT DISTINCT period FROM financials").fetchall()),
                           key=_period_key, default=None),
+        # Son eksiksiz KAP güncellemesi (yarım kalan güncelleme sayılmaz)
+        "pazar_tedbir": one("SELECT CAST(max(finished_at) AS DATE) FROM fetch_log WHERE source = 'kap' AND status = 'ok'"),
         "makro": one("SELECT max(date) FROM macro"),
     }

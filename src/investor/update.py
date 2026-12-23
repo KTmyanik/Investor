@@ -4,7 +4,7 @@
     python -m investor.update --only funds    # yalnızca fonlar
     python -m investor.update --only stocks,prices
 
-Adımlar: stocks (hisse evreni ve oranlar) -> prices -> financials -> funds -> macro.
+Adımlar: stocks (hisse evreni ve oranlar) -> kap (pazar ve tedbirler) -> prices -> financials -> funds -> macro.
 Her adım bağımsızdır: biri hata verirse diğerleri yine çalışır; sonuçlar fetch_log tablosuna yazılır.
 İlk çalıştırma geçmiş veriyi çektiği için uzun sürer; sonrakiler yalnızca eksik günleri çeker.
 """
@@ -24,6 +24,7 @@ from .config import evds_api_key, settings
 from .sources import prices as prices_src
 from .sources.evds import EvdsClient
 from .sources.isyatirim import IsYatirimClient, recent_quarters
+from .sources.kap import KapClient
 from .sources.tefas import TefasClient
 
 log = logging.getLogger("investor.update")
@@ -43,6 +44,34 @@ def update_stocks(con: duckdb.DuckDBPyConnection) -> str:
     n1 = store.upsert(con, "stocks", uni)
     n2 = store.upsert(con, "stock_ratios", ratios)
     return f"{n1} hisse, {n2} oran satırı"
+
+
+def update_kap(con: duckdb.DuckDBPyConnection, client: KapClient | None = None) -> str:
+    """Hisselerin pazarı ve VBTS tedbirleri. Daha önce okunan duyurular yeniden çekilmez."""
+    client = client or KapClient()
+    today = dt.date.today()
+    markets = client.fetch_markets().assign(updated_at=dt.datetime.now())
+    con.execute("BEGIN")
+    try:  # pazarı değişen ya da kottan çıkan hissenin eski kaydı kalmasın
+        con.execute("DELETE FROM stock_markets")
+        n = store.upsert(con, "stock_markets", markets)
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+    known = {r[0] for r in con.execute("SELECT DISTINCT disclosure_id FROM stock_measures").fetchall()}
+    items = client.list_vbts(today - dt.timedelta(days=settings()["kap"]["lookback_days"]), today)
+    new = [i for i in items if i["disclosure_id"] not in known]
+    failed = []
+    for item in new:
+        try:
+            store.upsert(con, "stock_measures", client.fetch_vbts(item))
+        except Exception as e:  # noqa: BLE001 — kalan duyurular yine kaydedilsin
+            failed.append(f"{item['disclosure_id']} ({', '.join(sorted(item['related']))}): {e}")
+    if failed:  # okunamayan duyuru kaydedilmez, sonraki güncellemede yeniden denenir
+        raise ValueError(f"{len(failed)} tedbir duyurusu okunamadı: " + "; ".join(failed))
+    return f"{n} hissenin pazarı, {len(items)} tedbir duyurusu ({len(new)} yeni)"
 
 
 def update_prices(con: duckdb.DuckDBPyConnection) -> str:
@@ -155,6 +184,7 @@ class _Skip(Exception):
 
 STEPS: dict[str, Callable[[duckdb.DuckDBPyConnection], str]] = {
     "stocks": update_stocks,
+    "kap": update_kap,
     "prices": update_prices,
     "financials": update_financials,
     "funds": update_funds,

@@ -24,6 +24,10 @@ stocks:
   # Eleme kriterlerinin asıl uygulanacağı yer kural motoru; bu sadece veri yükünü sınırlar.
   min_market_cap_mn_try: 5000
 
+# KAP: hisselerin pazarı ve VBTS tedbir duyuruları. Tedbirler yaklaşık 1 ay sürer.
+kap:
+  lookback_days: 45
+
 prices:
   history_days: 800
   batch_size: 50

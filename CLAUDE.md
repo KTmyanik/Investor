@@ -32,7 +32,7 @@ Kullanıcıyla Türkçe konuşulur. Kullanıcı kararları kendisi verir, seçen
 
 | Yer | Görev |
 |---|---|
-| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
+| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço), `kap` (pazar, VBTS tedbirleri), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
 | `src/investor/update.py`, `store.py` | Veriyi çekip `data/investor.duckdb` dosyasına yazar. Yalnızca eksik günleri çeker. |
 | `src/investor/engine/` | Kural motoru: `profile` → risk sınıfı 1–7, `allocation` → dağılım ve taktik, `scoring` → hisse eleme ve faktör puanı, `funds` → fon eleme ve puanı, `portfolio` → tutar ve lot, `report` → Markdown rapor, `run` → komut satırı ve kayıt (`data/runs/<zaman>/`). |
 | `src/investor/konjonktur/` | `paket` → `data/analysis/<tarih>/paket.json`, `schema` → `analiz.json` doğrulaması. |
@@ -50,7 +50,7 @@ Kaynakların hiçbiri (EVDS dışında) belgelenmiş bir API değildir; biçim d
   Pencere kapanınca uygulama durur.
 - Kullanıcının uygulaması 8501'i tutuyorsa önizleme için `.claude/launch.json` içindeki `investor-deneme`
   ayarını kullan (port 8511). Kullanıcının çalışan uygulamasını kapatma.
-- Testler: `.venv\Scripts\python -m pytest` (94 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
+- Testler: `.venv\Scripts\python -m pytest` (107 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
 - Veri güncelleme: `.venv\Scripts\python -m investor.update` (yaklaşık 1 dakika; ilk yükleme yaklaşık 10 dakika).
 - Konjonktür analizi: kullanıcı "konjonktür analizi yap" ya da `/konjonktur` der; beceri adımları izlenir.
 
@@ -66,14 +66,16 @@ izleme. Son eklenen: Öneri sayfasında strateji seçeneklerinin üzerine gelinc
 ## Bilinen sınırlar ve açık işler
 
 - `docs/GEREKSINIMLER.md` v3 uygulanan değerlerle eşitlendi: ☑ varsayılanla uygulanan, ⬜ uygulanmayan maddeler.
-  Açık işlerin listesi belgenin 8. bölümünde (ör. Yakın İzleme Pazarı filtresi, düzenli katkı).
+  Açık işlerin listesi belgenin 8. bölümünde (ör. düzenli katkı, fon ücretleri).
+- Tedbir filtresi KAP duyuru metnini kalıpla okur. Okunamayan duyuru `kap` adımını hatalı bitirir ve sonraki
+  güncellemede yeniden denenir. Veri 3 günden eskiyse rapor uyarır.
 - 7 hissenin bilançosu farklı formatta olduğu için alınamıyor (6 leasing/faktoring şirketi ve DO & CO).
 - Bazı eski Yahoo fiyat geçmişlerinde düzeltilmemiş görünen sıçramalar var (ör. CVKMD 2026-08, FENER).
 - Faizsiz filtre yaklaşık: banka, sigorta, leasing ve aracı kurumları dışlar, BIST Katılım endeksi üyeliğine bakmaz.
 - Fon yönetim ücretleri hesaba katılmıyor.
 - Büyüme oranları nominal (enflasyon muhasebesi); yalnızca hisseleri birbirine göre sıralamak için kullanılıyor.
 - Geçmişe dönük test yapılamaz: bilanço ve oranlar yalnızca bugünün değeriyle saklanıyor; fon geçmişi Kasım 2025'ten başlıyor.
-- İzleme bilanço dönemlerini ve KAP bildirimlerini takip etmiyor; mevduat faizi elle "al" işlemi olarak girilir.
+- İzleme bilanço dönemlerini ve tedbir dışındaki KAP bildirimlerini takip etmiyor; mevduat faizi elle "al" işlemi olarak girilir.
 - Arayüz için otomatik test yok; değişiklikler tarayıcıda elle denenir.
 - İleride değerlendirilecek fikir: Streamlit'teki bir düğmenin Claude Code'u `claude -p` ile başlatması.
   Abonelik koşullarına uygun olup olmadığı önce doğrulanmalı.

@@ -63,6 +63,22 @@ CREATE TABLE IF NOT EXISTS stocks (
     updated_at        TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS stock_markets (
+    symbol     VARCHAR PRIMARY KEY,
+    market     VARCHAR,        -- KAP'taki pazar adı: YILDIZ PAZAR, YAKIN İZLEME PAZARI, ...
+    updated_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS stock_measures (
+    symbol        VARCHAR,
+    measure       VARCHAR,     -- aciga_satis_kredi / brut_takas / emir_paketi / tek_fiyat
+    start_date    DATE,
+    end_date      DATE,        -- son gün dahil
+    disclosure_id BIGINT,      -- KAP bildirim numarası
+    published_at  TIMESTAMP,
+    PRIMARY KEY (disclosure_id, symbol, measure)
+);
+
 CREATE TABLE IF NOT EXISTS stock_ratios (
     snapshot_date DATE,
     symbol        VARCHAR,
@@ -110,6 +126,8 @@ TABLE_COLUMNS = {
     "fund_allocation": ["date", "code", "asset", "weight"],
     "stocks": ["symbol", "name", "sector", "close", "market_cap_mn_try", "market_cap_mn_usd",
                "free_float_pct", "capital_mn_try", "updated_at"],
+    "stock_markets": ["symbol", "market", "updated_at"],
+    "stock_measures": ["symbol", "measure", "start_date", "end_date", "disclosure_id", "published_at"],
     "stock_ratios": ["snapshot_date", "symbol", "pe", "ev_ebitda", "ev_sales", "pb", "last_period"],
     "prices": ["date", "symbol", "open", "high", "low", "close", "adj_close", "volume"],
     "financials": ["symbol", "period", "item_code", "item_name", "value", "financial_group"],

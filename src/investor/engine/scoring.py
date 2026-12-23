@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ..sources.kap import MEASURE_LABELS
 from .profile import Profile
 from .rules import FACTORS
 
@@ -56,6 +57,10 @@ def screen(df: pd.DataFrame, profile: Profile, rules: dict[str, Any]) -> tuple[p
         drop(df["net_income_ttm"] <= 0, "Son 12 ayda zarar")
     if f.get("exclude_negative_equity"):
         drop(df["equity"] <= 0, "Özsermaye negatif")
+    for m in f.get("exclude_markets", []):
+        drop(df["market"] == m, f"Dışlanan pazar: {m}")
+    for m in f.get("exclude_measures", []):
+        drop(df["measure"] == m, f"Tedbirli: {MEASURE_LABELS[m]}")
 
     out = df.assign(elenme_nedeni=reasons)
     return out[out.elenme_nedeni == ""].drop(columns="elenme_nedeni"), out[out.elenme_nedeni != ""]

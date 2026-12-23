@@ -78,7 +78,8 @@ Profil sonunda **1–7 arası risk sınıfı** hesaplanır.
 - ☑ Piyasa değeri en az 10 milyar TL (BIST100 üyeliği aranmaz)
 - ☑ Fiili dolaşımdaki pay oranı en az %15
 - ☑ Fiyat geçmişi en az 250 gün
-- ⬜ Yakın İzleme Pazarı, tedbirli paylar ve brüt takasa alınmış paylar hariç. Filtre yok; ücretsiz veri kaynağı bulunmalı
+- ✅ Yakın İzleme Pazarı'ndaki paylar hariç (2026-12-23, `exclude_markets`)
+- ✅ Brüt takas, emir paketi ya da tek fiyat tedbiri uygulanan paylar hariç (2026-12-23, `exclude_measures`). Yalnızca açığa satış ve kredili işlem yasağı olan paylar elenmez, önerilirse raporda uyarı olur
 - ☑ Son 12 ayda zarar eden şirketler hariç
 - ✅ Son bilançoda özsermayesi sıfır ya da negatif olan şirketler hariç (2026-12-23, `exclude_negative_equity`)
 
@@ -167,6 +168,7 @@ Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geç
 | Makro veriler | TCMB EVDS3 (`evds3.tcmb.gov.tr/igmevdsms-dis/`) | Resmî, ücretsiz; anahtar gerekir. Eski evds2 2025 sonunda kapandı |
 | Fon verileri | TEFAS `/api/funds/` uçları | Nisan 2026'da yenilendi; resmî belgesi yok. Tek istekte en fazla 1 ay, sık istekte 429 |
 | Hisse evreni ve oranlar | İş Yatırım Temel Değerler sayfası | Tek istekte tüm BIST: sektör, piyasa değeri, halka açıklık, F/K, PD/DD, FD/FAVÖK |
+| Pazar ve tedbirler | KAP Pazarlar sayfası ve bildirim sorgusu | Resmî ama belgesiz. Tedbirler Borsa İstanbul'un VBTS duyuru metninden okunur; sorgu en fazla 2.000 kayıt döndürür |
 | Finansal tablolar | İş Yatırım MaliTablo | Her istekte 4 dönem; bankalar UFRS formatında |
 | Hisse, endeks, kur fiyatları | Yahoo Finance (yfinance) | Gecikmeli, gayriresmî |
 | Haber ve gündem | `/konjonktur` becerisinin web araması | Kaynak gösterimi zorunlu |
@@ -223,6 +225,7 @@ Streamlit uygulaması                       Claude Code (abonelik)
 - Arayüz Streamlit (6)
 - Ücretli hizmet yok. Yapay zekâ analizi Claude Code içinde, abonelikle yapılır (5, 6)
 - Negatif özsermayeli şirketler elenir (3.C, 2026-12-23)
+- Yakın İzleme Pazarı ile brüt takas ve daha ağır tedbirli paylar elenir (3.C, 2026-12-23)
 
 **Varsayılanla çalışan, istenirse değiştirilecek değerler** (`config/rules.yaml`):
 1. Model portföy oranları (3.B) ve taktik bant (±10 puan)
@@ -231,8 +234,7 @@ Streamlit uygulaması                       Claude Code (abonelik)
 4. Portföy kuralları: yoğunlaşma sınırları, yeniden dengeleme (3.F)
 
 **Uygulanmamış işler:**
-1. Yakın İzleme Pazarı, tedbirli ve brüt takastaki payların elenmesi (3.C)
-2. Düzenli katkı sorusu ve kademeli alım planı (3.A)
-3. Ek hisse ölçütleri: geçmiş değerleme, marj trendi, reel büyüme, temettü sürekliliği (3.C)
-4. Fon ücretleri, valör ve vergi (3.D)
-5. Bilanço dönemi ve KAP takibi (3.F)
+1. Düzenli katkı sorusu ve kademeli alım planı (3.A)
+2. Ek hisse ölçütleri: geçmiş değerleme, marj trendi, reel büyüme, temettü sürekliliği (3.C)
+3. Fon ücretleri, valör ve vergi (3.D)
+4. Bilanço dönemi ve KAP takibi (3.F)

@@ -295,7 +295,8 @@ def show_result(r: dict[str, Any], run_dir: str | None) -> None:
     m[1].metric("Strateji", r["strateji"]["etiket"])
     m[2].metric("Pozisyon sayısı", len(r["pozisyonlar"]))
     vt = r["veri_tarihleri"]
-    st.caption(f"Veri tarihleri: fiyatlar {vt.get('fiyatlar')}, fonlar {vt.get('fonlar')}, bilançolar {vt.get('bilancolar')}")
+    st.caption(f"Veri tarihleri: fiyatlar {vt.get('fiyatlar')}, fonlar {vt.get('fonlar')}, bilançolar {vt.get('bilancolar')}, "
+               f"pazar ve tedbirler {vt.get('pazar_tedbir') or 'yok'}")
     for c in risk["caps"]:
         st.caption(f"Sınırlama: {c}")
     for w in r["uyarilar"]:
