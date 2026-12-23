@@ -1,0 +1,175 @@
+# Investor — kural motoru ayarları
+# Tüm eşikler ve ağırlıklar buradadır; kodda sabit değer yoktur.
+# Varlık sınıfları: tl_sabit (TL sabit getiri / para piyasası), doviz (döviz ve eurobond),
+#                   altin, hisse (hisse ve hisse fonu), diger (değişken, karma, fon sepeti)
+
+# --- 1. Profil soruları (her çalışmada sorulur) ---------------------------------------
+risk_questions:
+  vade:
+    soru: Bu parayı ne kadar süre yatırımda tutabilirsin?
+    secenekler:
+      lt1:  {etiket: 1 yıldan az, puan: 1}
+      y1_3: {etiket: 1–3 yıl, puan: 2}
+      y3_5: {etiket: 3–5 yıl, puan: 3}
+      gt5:  {etiket: 5 yıldan fazla, puan: 4}
+  max_kayip:
+    soru: Bir yıl içinde portföyün en fazla ne kadar düşmesine dayanabilirsin?
+    secenekler:
+      p5:  {etiket: "%5", puan: 1}
+      p10: {etiket: "%10", puan: 2}
+      p20: {etiket: "%20", puan: 3}
+      p30: {etiket: "%30 ve üzeri", puan: 4}
+  hedef:
+    soru: Bu yatırımdaki temel amacın ne?
+    secenekler:
+      koruma: {etiket: Sermayeyi enflasyona karşı korumak, puan: 1}
+      gelir:  {etiket: Düzenli gelir, puan: 2}
+      dengeli: {etiket: Dengeli büyüme, puan: 3}
+      buyume: {etiket: Yüksek büyüme, puan: 4}
+  likidite:
+    soru: Portföyün ne kadarına 1 yıl içinde ihtiyaç duyabilirsin?
+    secenekler:
+      yuksek: {etiket: "%50'den fazlasına", puan: 1}
+      orta:   {etiket: "%20–50'sine", puan: 2}
+      dusuk:  {etiket: "%20'den azına", puan: 3}
+  deneyim:
+    soru: Hisse ve fon yatırımında deneyimin nasıl?
+    secenekler:
+      az:    {etiket: Az ya da hiç, puan: 1}
+      orta:  {etiket: Birkaç yıllık, puan: 2}
+      ileri: {etiket: Uzun yıllardır aktifim, puan: 3}
+
+# Puan (5–18) -> risk sınıfı (1–7): puan <= üst sınır olan ilk sınıf
+score_to_class:
+  - {max_score: 7,  class: 1}
+  - {max_score: 9,  class: 2}
+  - {max_score: 11, class: 3}
+  - {max_score: 13, class: 4}
+  - {max_score: 15, class: 5}
+  - {max_score: 17, class: 6}
+  - {max_score: 18, class: 7}
+
+# Tek bir cevap, toplam puan ne olursa olsun risk sınıfını sınırlar
+class_caps:
+  - {soru: vade, cevap: lt1, max_class: 2, neden: Vade 1 yıldan kısa}
+  - {soru: vade, cevap: y1_3, max_class: 4, neden: Vade 3 yıldan kısa}
+  - {soru: max_kayip, cevap: p5, max_class: 2, neden: "Kayıp toleransı %5"}
+  - {soru: max_kayip, cevap: p10, max_class: 3, neden: "Kayıp toleransı %10"}
+  - {soru: max_kayip, cevap: p20, max_class: 5, neden: "Kayıp toleransı %20"}
+  - {soru: likidite, cevap: yuksek, max_class: 3, neden: Kısa vadeli likidite ihtiyacı yüksek}
+
+# --- 2. Stratejik dağılım (yüzde) ------------------------------------------------------
+model_portfolios:
+  1: {tl_sabit: 70, doviz: 15, altin: 15, hisse: 0,  diger: 0}
+  2: {tl_sabit: 55, doviz: 15, altin: 15, hisse: 15, diger: 0}
+  3: {tl_sabit: 40, doviz: 15, altin: 15, hisse: 30, diger: 0}
+  4: {tl_sabit: 30, doviz: 10, altin: 15, hisse: 40, diger: 5}
+  5: {tl_sabit: 20, doviz: 10, altin: 15, hisse: 50, diger: 5}
+  6: {tl_sabit: 10, doviz: 10, altin: 10, hisse: 65, diger: 5}
+  7: {tl_sabit: 5,  doviz: 5,  altin: 10, hisse: 75, diger: 5}
+
+# Getiri ölçütüne göre stratejik dağılım düzeltmesi (puan taşıma)
+benchmark_adjustments:
+  usd:      {from: tl_sabit, to: doviz, points: 10, neden: Getiri USD bazında ölçülüyor}
+  tl_reel:  null
+  bist:     null
+
+# Likidite ihtiyacına göre portföyde tutulacak asgari para piyasası payı (yüzde)
+liquidity_buffer:
+  yuksek: 20
+  orta: 10
+  dusuk: 5
+
+# Konjonktür analizinin önerebileceği taktik kaydırma sınırı (her varlık sınıfı için ± puan)
+tactical_band: 10
+
+# --- 3. Hisse seçimi -------------------------------------------------------------------
+stock_filters:
+  min_market_cap_mn_try: 10000
+  min_free_float_pct: 15
+  min_avg_turnover_try: 50000000     # son 3 ay ortalama günlük işlem hacmi (TL)
+  min_price_history_days: 250
+  exclude_loss_makers: true          # son 12 ay net kâr negatif olanlar
+# Faizsiz tercihte dışlanan sektörler. YAKLAŞIK bir filtredir; asıl ölçüt BIST Katılım
+# endeksi üyeliğidir ve elimizde bu liste yok.
+faizsiz_exclude_sectors: [Bankacılık, Sigorta, Fin.Kiralama ve Faktoring, Aracı Kurumlar]
+
+# Hisse diliminin ne kadarı doğrudan hisseyle, ne kadarı hisse fonu/ETF ile karşılansın
+equity_implementation:
+  direct_share: 0.7
+  min_direct_weight: 10              # hisse dilimi portföyün %10'undan küçükse yalnızca fon kullan
+stock_count: {min: 8, max: 15}
+weighting: equal                     # equal | score
+
+# Raporda bu sektörlerdeki hisselere eklenecek uyarılar
+sector_notes:
+  GYO: "GYO kârları gayrimenkul değer artışı içerebilir (nakit değil); PD/DD ve iskonto daha anlamlı ölçüttür"
+  Holdingler: "Holding değerlemesinde iştiraklerin piyasa değeri ve net aktif değeri (NAD) iskontosu belirleyicidir"
+  Bankacılık: "Banka bilançoları farklı formatta; bilanço faktörü özkaynak/aktif oranıyla, yalnızca finansal şirketler arasında ölçülür"
+  Sigorta: "Sigorta bilançoları farklı formatta; bilanço faktörü özkaynak/aktif oranıyla, yalnızca finansal şirketler arasında ölçülür"
+
+strategies:
+  deger:    {etiket: Değer,          degerleme: 35, karlilik: 15, bilanco: 15, buyume: 5,  momentum: 5,  temettu: 15, konjonktur: 10}
+  kalite:   {etiket: Kalite,         degerleme: 10, karlilik: 30, bilanco: 25, buyume: 15, momentum: 5,  temettu: 5,  konjonktur: 10}
+  momentum: {etiket: Momentum,       degerleme: 10, karlilik: 10, bilanco: 10, buyume: 15, momentum: 40, temettu: 0,  konjonktur: 15}
+  temettu:  {etiket: Temettü / gelir, degerleme: 15, karlilik: 15, bilanco: 20, buyume: 0,  momentum: 5,  temettu: 35, konjonktur: 10}
+  dengeli:  {etiket: Dengeli,        degerleme: 20, karlilik: 20, bilanco: 15, buyume: 10, momentum: 15, temettu: 10, konjonktur: 10}
+
+# --- 4. Fon seçimi ---------------------------------------------------------------------
+fund_filters:
+  exclude_serbest: true              # nitelikli yatırımcıya yönelik serbest fonlar
+  min_aum_try: 500000000
+  min_investors: 1000                # BYF'lerde yatırımcı sayısı yayımlanmıyor, onlara uygulanmaz
+  min_history_days: 365
+  # Genel yatırımcıya açık olmayan fonlar (özel bankacılık müşterilerine, kurumlara özel)
+  exclude_title_keywords: [ÖZEL FON, ÖZEL BANKACILIK, PLATİNUM, AYRICALIKLI]
+  # Pazar yalnızca Türkiye: TEFAS portföy dağılımına göre yurt dışı varlık payı bu sınırı aşan fonlar elenir
+  max_foreign_share: 25
+  foreign_asset_codes: [YHS, YBYF, YBOSB, YBKB]   # yabancı hisse, yabancı BYF, yabancı borçlanma araçları
+
+fund_scoring:                        # yüzdelik sıralama ağırlıkları
+  getiri_1y: 30
+  sharpe_1y: 30
+  max_dusus_1y: 20                   # düşük düşüş iyi
+  tutarlilik: 20                     # 3 ve 6 aylık getiri sıralamalarının ortalaması
+
+# faizsiz_katilim: faizsiz tercihte yalnızca unvanında "KATILIM" geçen fonlar kullanılır
+sleeves:
+  tl_sabit:
+    categories: [para_piyasasi, borclanma]
+    max_funds: 3
+    faizsiz_katilim: true
+  doviz:
+    categories: [eurobond]
+    max_funds: 2
+    faizsiz_katilim: true
+    fallback: altin                  # uygun fon bulunamazsa bu dilim altına aktarılır
+  altin:
+    categories: [altin]
+    max_funds: 2
+    faizsiz_katilim: false
+  hisse:
+    categories: [hisse]
+    max_funds: 2
+    faizsiz_katilim: true
+  diger:
+    categories: [degisken, fon_sepeti, karma]
+    max_funds: 1
+    faizsiz_katilim: true
+    fallback: tl_sabit
+liquidity_fund_categories: [para_piyasasi]   # likidite tamponu ve küsurat bu fona gider
+
+# --- 5. Portföy kuralları (portföy toplamına göre yüzde) ------------------------------
+portfolio_rules:
+  max_single_stock: 10
+  max_sector_share_of_equity: 30     # doğrudan hisse dilimi içinde tek sektör azami payı
+  max_single_fund: 20
+
+# --- 6. İzleme ve yeniden dengeleme ----------------------------------------------------
+monitoring:
+  class_drift_points: 5        # varlık sınıfı hedeften ±5 puan saparsa yeniden dengele
+  review_days: 90              # hedef öneri bu kadar gün eskiyse gözden geçir
+  stock_drop_from_cost: 20     # hisse alış maliyetinin %20 altına inerse gözden geçir
+  analysis_max_age_days: 7     # konjonktür analizi bu kadar gün eskiyse yenile
+  data_max_age_days: 4         # fiyat verisi bu kadar gün eskiyse güncelle
+  min_days_for_accuracy: 20    # isabet ölçümü bu kadar gün geçmeden yorumlanmaz

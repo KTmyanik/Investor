@@ -1,0 +1,64 @@
+# Investor — genel ayarlar
+# Gizli bilgiler (EVDS API anahtarı) burada DEĞİL, config/secrets.yaml dosyasında durur.
+
+data:
+  db_path: data/investor.duckdb
+
+http:
+  timeout: 60          # saniye
+  max_retries: 4
+  retry_pause: 15.0    # 429 / 5xx sonrası bekleme (saniye)
+
+# TEFAS: yatırım fonları ve borsa yatırım fonları (ETF)
+tefas:
+  fund_types: [YAT, BYF]     # YAT = yatırım fonu, BYF = borsa yatırım fonu (EMK = BES, kapsam dışı)
+  history_days: 400          # ilk yüklemede geriye kaç gün gidilsin
+  chunk_days: 28             # API en fazla 1 aylık aralık kabul ediyor
+  request_pause: 2.0         # istekler arası bekleme; TEFAS sık istekte 429 döndürüyor
+  retry_pause: 45.0          # 429 sonrası bekleme; TEFAS engeli yaklaşık 45 sn sürüyor
+  allocation: true           # fon portföy dağılımını (hisse/tahvil/mevduat payları) da çek
+
+# BIST hisse evreni (İş Yatırım Temel Değerler sayfası)
+stocks:
+  # Fiyat geçmişi ve finansal tablo yalnızca bu eşiği geçen hisseler için çekilir.
+  # Eleme kriterlerinin asıl uygulanacağı yer kural motoru; bu sadece veri yükünü sınırlar.
+  min_market_cap_mn_try: 5000
+
+prices:
+  history_days: 800
+  batch_size: 50
+  # Kıyas ve piyasa göstergeleri (Yahoo Finance sembolleri)
+  benchmarks:
+    XU100.IS: BIST 100
+    XU030.IS: BIST 30
+    USDTRY=X: USD/TRY
+    EURTRY=X: EUR/TRY
+    GC=F: Ons altın (USD)
+
+financials:
+  quarters: 8                # her hisse için son kaç çeyrek
+  request_pause: 0.5
+  bank_sectors: [Bankacılık] # bu sektörler UFRS formatında raporluyor
+
+# TCMB EVDS3 (anahtar gerekir: evds3.tcmb.gov.tr > Profil > "Copy API Key")
+evds:
+  base_url: https://evds3.tcmb.gov.tr/igmevdsms-dis/
+  history_days: 1500
+  # Kodlar EVDS kataloğundan doğrulandı (2026-12-23). Yeni seri: python -m investor.evds_info <kod>
+  # yillik: true -> endeks serisi; pakete yıllık % değişim de yazılır.
+  series:
+    TP.BISPOLFAIZ.TUR: {ad: "Politika faizi (TCMB, aylık, %)"}
+    TP.APIFON4: {ad: "TCMB ağırlıklı ortalama fonlama maliyeti (%)"}
+    TP.BISTTLREF.ORAN: {ad: "BIST TLREF gecelik faiz (%)"}
+    TP.TRY.MT02: {ad: "TL mevduat faizi 3 aya kadar (akım, %)"}
+    TP.TUKFIY2025.GENEL: {ad: "TÜFE (2025=100)", yillik: true}
+    TP.FE25.OKTG04: {ad: "Çekirdek TÜFE C (2025=100)", yillik: true}
+    TP.PKAUO.S01.D.U: {ad: "Beklenti: cari yıl sonu TÜFE (%)"}
+    TP.PKAUO.S01.E.U: {ad: "Beklenti: 12 ay sonrası TÜFE (%)"}
+    TP.PKAUO.S01.F.U: {ad: "Beklenti: 24 ay sonrası TÜFE (%)"}
+    TP.PKAUO.S04.C.U: {ad: "Beklenti: ilk PPK toplantısı politika faizi (%)"}
+    TP.PKAUO.S04.D.U: {ad: "Beklenti: 12 ay sonrası politika faizi (%)"}
+    TP.PKAUO.S07.B.U: {ad: "Beklenti: gelecek yıl GSYH büyümesi (%)"}
+    TP.AB.TOPLAM: {ad: "TCMB brüt rezervleri (milyon USD, haftalık)"}
+    TP.DK.USD.A.YTL: {ad: "USD/TRY döviz alış (TCMB)"}
+    TP.DK.EUR.A.YTL: {ad: "EUR/TRY döviz alış (TCMB)"}

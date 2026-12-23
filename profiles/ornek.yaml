@@ -1,0 +1,15 @@
+# Örnek profil. Her çalışmada bu sorular yeniden cevaplanır (ileride web arayüzünden).
+cevaplar:
+  vade: y3_5          # lt1 | y1_3 | y3_5 | gt5
+  max_kayip: p20      # p5 | p10 | p20 | p30
+  hedef: dengeli      # koruma | gelir | dengeli | buyume
+  likidite: dusuk     # yuksek | orta | dusuk
+  deneyim: orta       # az | orta | ileri
+
+getiri_olcutu: tl_reel   # tl_reel | usd | bist
+faizsiz: false
+tutar: 1000000           # TL; boş bırakılırsa yalnızca ağırlıklar verilir
+strateji: dengeli        # deger | kalite | momentum | temettu | dengeli
+# strateji_agirliklari: {degerleme: 30, karlilik: 20, ...}   # elle ağırlık (stratejiyi geçersiz kılar)
+haric_sektorler: []
+haric_hisseler: []
