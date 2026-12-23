@@ -4,8 +4,32 @@
     {
       "name": "investor",
       "runtimeExecutable": ".venv/Scripts/streamlit.exe",
-      "runtimeArgs": ["run", "src/investor/app.py", "--server.headless", "true", "--server.port", "8501", "--browser.gatherUsageStats", "false"],
+      "runtimeArgs": [
+        "run",
+        "src/investor/app.py",
+        "--server.headless",
+        "true",
+        "--server.port",
+        "8501",
+        "--browser.gatherUsageStats",
+        "false"
+      ],
       "port": 8501
+    },
+    {
+      "name": "investor-deneme",
+      "runtimeExecutable": ".venv/Scripts/streamlit.exe",
+      "runtimeArgs": [
+        "run",
+        "src/investor/app.py",
+        "--server.headless",
+        "true",
+        "--server.port",
+        "8511",
+        "--browser.gatherUsageStats",
+        "false"
+      ],
+      "port": 8511
     }
   ]
 }

@@ -38,6 +38,42 @@ DISCLAIMER = ("Bu uygulama kişisel bir karar destek aracıdır; çıktıları y
               "Son karar ve sorumluluk kullanıcıya aittir.")
 FACTOR_LABELS = {"degerleme": "Değerleme", "karlilik": "Kârlılık", "bilanco": "Bilanço", "buyume": "Büyüme",
                  "momentum": "Momentum", "temettu": "Temettü", "konjonktur": "Konjonktür uyumu"}
+# Strateji seçeneklerinin üzerine gelince görünen açıklamalar (ağırlıklar rules.yaml'dan eklenir)
+STRATEGY_INFO = {
+    "deger": {
+        "arar": "Kazancına ve özkaynağına göre ucuz fiyatlanan şirketler: sektörüne göre düşük F/K, PD/DD, FD/FAVÖK.",
+        "kazandirir": "Piyasa şirketi yeniden değerlediğinde fiyatın makul değere yaklaşması; üstüne temettü.",
+        "zaman": "Dip ve toparlanma dönemleri, faiz indirimlerinin başladığı dönemler.",
+        "risk": "Değer tuzağı: ucuz olan ucuz kalabilir. Getirinin gelmesi uzun sürebilir.",
+    },
+    "kalite": {
+        "arar": "Özsermaye kârlılığı ve FAVÖK marjı yüksek, borcu düşük, bilançosu sağlam şirketler.",
+        "kazandirir": "İstikrarlı kâr büyümesinin zamanla fiyata yansıması; düşüşlerde genelde daha az kayıp.",
+        "zaman": "Sıkı para politikası, yüksek faiz ve belirsizlik dönemleri.",
+        "risk": "Çoğu zaman pahalıdır; hızlı ve geniş yükselişlerde geride kalabilir.",
+    },
+    "momentum": {
+        "arar": "Son 12 ayda (son ay hariç) ve son 6 ayda piyasadan güçlü giden hisseler.",
+        "kazandirir": "Güçlü trendlerin bir süre daha sürme eğiliminden yararlanmak.",
+        "zaman": "Belirgin yükseliş trendi olan piyasalar.",
+        "risk": "Trend dönünce sert kayıp. Sık yeniden dengeleme ve işlem maliyeti gerekir; düşen piyasada zayıftır.",
+    },
+    "temettu": {
+        "arar": "Temettü verimi yüksek, bilançosu bu temettüyü taşıyabilecek şirketler.",
+        "kazandirir": "Düzenli nakit temettü geliri artı fiyat getirisi; dalgalanma genelde daha düşük.",
+        "zaman": "Yatay piyasalar ve düzenli nakit akışının önemli olduğu dönemler.",
+        "risk": "Temettü kesilebilir; tek seferlik yüksek verim yanıltır (raporda işaretlenir). Büyüme sınırlıdır, "
+                "temettüden stopaj kesilir.",
+    },
+    "dengeli": {
+        "arar": "Tek bir tarza yaslanmadan bütün faktörlere yakın ağırlık.",
+        "kazandirir": "Çeşitlendirme: bir tarz kötü giderken diğerleri dengeler.",
+        "zaman": "Dönemin yönü belirsizken; varsayılan seçenek.",
+        "risk": "Hiçbir dönemde en iyi sonucu vermez; sonuç ortalamaya yakın olur.",
+    },
+}
+STRATEGY_INFO_FIELDS = {"arar": "Ne arar", "kazandirir": "Nasıl kazandırır", "zaman": "Ne zaman öne çıkar",
+                        "risk": "Riski"}
 BENCHMARKS = {"tl_reel": "Enflasyonun üstünde TL getiri", "usd": "Dolar bazında getiri", "bist": "BIST 100'ü geçmek"}
 SHORT_LABELS = {"tl_sabit": "TL sabit", "doviz": "Döviz", "altin": "Altın", "hisse": "Hisse", "diger": "Diğer"}
 REJIM_VALUES = {"sikilasma": "sıkılaşma", "sikilasma_sonu": "sıkılaşmanın sonu", "gevseme_baslangici":
@@ -93,6 +129,36 @@ def current_analysis() -> tuple[dict[str, Any] | None, str | None]:
         return None, str(e)
     except Exception as e:  # noqa: BLE001 — şema hatası
         return None, f"En son analiz geçersiz, kullanılmayacak: {e}"
+
+
+def strategy_info(name: str, strategies: dict) -> dict | None:
+    """Stratejinin açıklaması ve rules.yaml'daki en yüksek üç faktör ağırlığı."""
+    if name not in STRATEGY_INFO:
+        return None
+    w = sorted(((strategies[name].get(f, 0), f) for f in FACTORS), reverse=True)[:3]
+    agirlik = "Ağırlıklar: " + ", ".join(f"{FACTOR_LABELS[f].lower()} %{v}" for v, f in w if v)
+    return {**STRATEGY_INFO[name], "agirlik": agirlik}
+
+
+def strategy_hover_css(names: list[str], strategies: dict) -> None:
+    """Strateji radyo seçeneklerinin üzerine gelince açılan açıklama kutuları (yalnızca CSS)."""
+    root = '.st-key-strateji_secim div[role="radiogroup"] > *'
+    rules = [f"{root} {{ position: relative; }}",
+             f"{root}:hover::after {{ position: absolute; top: calc(100% + 6px); z-index: 1000; width: 360px;"
+             " white-space: pre-line; padding: 10px 12px; border-radius: 8px; background: #262730; color: #fafafa;"
+             " font-size: 0.82rem; line-height: 1.45; font-weight: 400; box-shadow: 0 4px 14px rgba(0,0,0,.25);"
+             " pointer-events: none; }"]
+    for i, s in enumerate(names, start=1):
+        info = strategy_info(s, strategies)
+        if not info:
+            continue
+        text = "\n".join([strategies[s]["etiket"].upper()]
+                         + [f"▸ {STRATEGY_INFO_FIELDS[k]}: {info[k]}" for k in STRATEGY_INFO_FIELDS]
+                         + [info["agirlik"]])
+        css_text = json.dumps(text, ensure_ascii=False).replace("\\n", "\\A ")
+        side = "left: 0;" if i <= (len(names) + 1) // 2 else "right: 0;"
+        rules.append(f"{root}:nth-child({i}):hover::after {{ content: {css_text}; {side} }}")
+    st.html("<style>" + "\n".join(rules) + "</style>")
 
 
 def run_label(run_id: str) -> str:
@@ -152,10 +218,23 @@ def page_oneri() -> None:
             st.info(f"Konjonktür analizinin önerisi: **{strategies[suggested]['etiket']}** — "
                     f"{analysis.get('strateji_gerekcesi', '')}")
         default_strategy = prev.get("strateji", "dengeli")
-        strateji = st.radio(
-            "Hisse seçim stratejisi", names, horizontal=True,
-            index=names.index(default_strategy) if default_strategy in names else names.index("dengeli"),
-            format_func=lambda s: strategies[s]["etiket"] + (" ★" if s == suggested else ""))
+        with st.container(key="strateji_secim"):
+            strategy_hover_css(names, strategies)
+            strateji = st.radio(
+                "Hisse seçim stratejisi", names, horizontal=True,
+                index=names.index(default_strategy) if default_strategy in names else names.index("dengeli"),
+                format_func=lambda s: strategies[s]["etiket"] + (" ★" if s == suggested else ""),
+                help="Bir seçeneğin üzerine gelince ne aradığı, nasıl kazandırdığı ve riski görünür. "
+                     "Hepsi yan yana: \"Stratejiler ne anlama geliyor?\" bölümü.")
+        with st.expander("Stratejiler ne anlama geliyor?"):
+            for s in names:
+                info = strategy_info(s, strategies)
+                if info:
+                    st.markdown(f"**{strategies[s]['etiket']}** · {info['agirlik']}\n\n"
+                                + "\n".join(f"- *{STRATEGY_INFO_FIELDS[k]}:* {info[k]}" for k in STRATEGY_INFO_FIELDS))
+            st.caption("Bütün stratejilerde konjonktür uyumuna %10–15 pay ayrılır; hisseler önce aynı eleme "
+                       "filtrelerinden geçer. Bu açıklamalar tarzların genel eğilimidir; hiçbir strateji getiriyi "
+                       "garanti etmez ve geçmişte işe yaraması gelecekte de yarayacağı anlamına gelmez.")
         with st.expander("Faktör ağırlıkları"):
             st.dataframe(
                 pd.DataFrame({strategies[s]["etiket"]: {FACTOR_LABELS[f]: strategies[s].get(f, 0) for f in FACTORS}
