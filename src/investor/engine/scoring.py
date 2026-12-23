@@ -54,6 +54,8 @@ def screen(df: pd.DataFrame, profile: Profile, rules: dict[str, Any]) -> tuple[p
     drop(df["net_income_ttm"].isna(), "Bilanço verisi yok")
     if f.get("exclude_loss_makers"):
         drop(df["net_income_ttm"] <= 0, "Son 12 ayda zarar")
+    if f.get("exclude_negative_equity"):
+        drop(df["equity"] <= 0, "Özsermaye negatif")
 
     out = df.assign(elenme_nedeni=reasons)
     return out[out.elenme_nedeni == ""].drop(columns="elenme_nedeni"), out[out.elenme_nedeni != ""]

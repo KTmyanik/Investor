@@ -100,7 +100,7 @@ def stock_frame(n: int = 12) -> pd.DataFrame:
         rows.append({
             "symbol": f"S{i:02d}", "name": f"Şirket {i}", "sector": "Banka" if i < 3 else f"Sektor{i % 4}",
             "market_cap_mn_try": 20000 + i, "free_float_pct": 30, "history_days": 500,
-            "avg_turnover_3m": 1e8, "net_income_ttm": 1e9, "last_price": 10 + i,
+            "avg_turnover_3m": 1e8, "net_income_ttm": 1e9, "equity": 5e9, "last_price": 10 + i,
             "pe": 5 + i, "pb": 1 + i / 10, "ev_ebitda": 4 + i, "roe": 0.1 + i / 100, "ebitda_margin": 0.2,
             "nd_ebitda": 1.0, "current_ratio": 1.5, "fx_pos_equity": 0, "equity_assets": None,
             "rev_growth": 0.3, "ni_growth": 0.2, "ret_12_1": i / 10, "ret_6m": i / 20,
@@ -118,6 +118,18 @@ def test_screen_reasons(rules):
     assert len(passed) == 9
     assert dict(zip(rejected.symbol, rejected.elenme_nedeni)) == {
         "S00": "Piyasa değeri düşük", "S01": "Son 12 ayda zarar", "S02": "Halka açıklık düşük"}
+
+
+def test_screen_negative_equity(rules):
+    df = stock_frame()
+    df.loc[0, "equity"] = -1e9  # kâr ediyor ama özsermayesi negatif
+    df.loc[1, "equity"] = 0
+    passed, rejected = S.screen(df, profile(), rules)
+    assert len(passed) == 10
+    assert dict(zip(rejected.symbol, rejected.elenme_nedeni)) == {
+        "S00": "Özsermaye negatif", "S01": "Özsermaye negatif"}
+    off = {**rules, "stock_filters": {**rules["stock_filters"], "exclude_negative_equity": False}}
+    assert len(S.screen(df, profile(), off)[0]) == 12
 
 
 def test_screen_faizsiz_excludes_banks(rules):

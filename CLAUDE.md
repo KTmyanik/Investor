@@ -50,7 +50,7 @@ Kaynakların hiçbiri (EVDS dışında) belgelenmiş bir API değildir; biçim d
   Pencere kapanınca uygulama durur.
 - Kullanıcının uygulaması 8501'i tutuyorsa önizleme için `.claude/launch.json` içindeki `investor-deneme`
   ayarını kullan (port 8511). Kullanıcının çalışan uygulamasını kapatma.
-- Testler: `.venv\Scripts\python -m pytest` (93 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
+- Testler: `.venv\Scripts\python -m pytest` (94 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
 - Veri güncelleme: `.venv\Scripts\python -m investor.update` (yaklaşık 1 dakika; ilk yükleme yaklaşık 10 dakika).
 - Konjonktür analizi: kullanıcı "konjonktür analizi yap" ya da `/konjonktur` der; beceri adımları izlenir.
 
@@ -65,8 +65,8 @@ izleme. Son eklenen: Öneri sayfasında strateji seçeneklerinin üzerine gelinc
 
 ## Bilinen sınırlar ve açık işler
 
-- `docs/GEREKSINIMLER.md` başlığı hâlâ "TASLAK v2" ve 30 madde ❓ olarak duruyor. Bunların çoğu varsayılan
-  değerlerle uygulandı; kullanıcıyla gözden geçirilip belge güncellenmeli.
+- `docs/GEREKSINIMLER.md` v3 uygulanan değerlerle eşitlendi: ☑ varsayılanla uygulanan, ⬜ uygulanmayan maddeler.
+  Açık işlerin listesi belgenin 8. bölümünde (ör. Yakın İzleme Pazarı filtresi, düzenli katkı).
 - 7 hissenin bilançosu farklı formatta olduğu için alınamıyor (6 leasing/faktoring şirketi ve DO & CO).
 - Bazı eski Yahoo fiyat geçmişlerinde düzeltilmemiş görünen sıçramalar var (ör. CVKMD 2026-08, FENER).
 - Faizsiz filtre yaklaşık: banka, sigorta, leasing ve aracı kurumları dışlar, BIST Katılım endeksi üyeliğine bakmaz.

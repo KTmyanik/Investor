@@ -181,6 +181,7 @@ def financial_metrics(con: duckdb.DuckDBPyConnection, symbols: list[str]) -> pd.
             "fin_period": f"{p[0]}/{p[1]}",
             "financial_group": group,
             "net_income_ttm": ni_ttm,
+            "equity": equity,
             "rev_growth": _growth(latest(rev_code, p), latest(rev_code, prev_p)),
             "ni_growth": _growth(latest("3Z", p), latest("3Z", prev_p)),
         })

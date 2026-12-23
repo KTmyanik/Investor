@@ -1,6 +1,7 @@
-# Investor — Gereksinim ve Kriter Taslağı
+# Investor — Gereksinimler ve Kriterler
 
-> Durum: **TASLAK v2**. ✅ verilen kararları, ❓ karar bekleyen maddeleri gösterir. Açık maddelerde varsayılan değerlerle başlanır; hepsi ayar dosyasından değiştirilebilir.
+> Durum: **v3** (2026-12-23), uygulanan değerlerle eşitlendi. ✅ kullanıcının verdiği karar · ☑ varsayılan değerle uygulandı, ayrıca onaylanmadı · ⬜ uygulanmadı, açık iş.
+> Eşiklerin ve ağırlıkların asıl kaynağı `config/rules.yaml` dosyasıdır; belgeyle çelişirse o dosya geçerlidir.
 > Kullanım: yalnızca kişisel kullanım, karar destek aracı. Nihai yatırım kararı kullanıcıya aittir; uygulama çıktısı yatırım tavsiyesi değildir.
 
 ## 1. Amaç ve kapsam
@@ -42,21 +43,22 @@
 
 | Kriter | Seçenekler / not | Karar |
 |---|---|---|
-| Yatırım vadesi | <1 yıl / 1–3 / 3–5 / 5+ | ❓ |
-| Kayba dayanma eşiği | Bir yılda en fazla kabul edilebilir düşüş: %5 / %10 / %20 / %30+ | ❓ |
-| Hedef | Sermayeyi koruma (reel) / dengeli büyüme / agresif büyüme / düzenli gelir | ❓ |
-| Getiri ölçütü | TÜFE + x% (reel) mi, USD bazlı mı, BIST100'ü geçmek mi? | ❓ |
-| Likidite ihtiyacı | Portföyün ne kadarına kısa sürede ihtiyaç olabilir? | ❓ |
-| Faizsiz tercih | Evet ise: mevduat, faizli fon ve tahvil yerine katılma hesabı, kira sertifikası ve katılım endeksi | ❓ |
-| Düzenli katkı | Aylık ekleme var mı? Var ise kademeli alım planı | ❓ |
-| Portföy büyüklüğü aralığı | Lot ve minimum tutarlar, çeşitlendirme derinliği için | ❓ |
-| Hariç tutulanlar | Sektör veya şirket bazlı istisnalar | ❓ |
+| Yatırım vadesi | <1 yıl / 1–3 / 3–5 / 5+ | ☑ `vade`; 1 yıldan kısa vade sınıfı en fazla 2, 1–3 yıl en fazla 4 yapar |
+| Kayba dayanma eşiği | Bir yılda en fazla kabul edilebilir düşüş: %5 / %10 / %20 / %30+ | ☑ `max_kayip`; %5 → en fazla sınıf 2, %10 → 3, %20 → 5 |
+| Hedef | Sermayeyi koruma (reel) / dengeli büyüme / agresif büyüme / düzenli gelir | ☑ `hedef` |
+| Getiri ölçütü | TÜFE + x% (reel) mi, USD bazlı mı, BIST100'ü geçmek mi? | ☑ Üç seçenek de var. Dağılımı yalnızca USD değiştirir: TL sabitten dövize 10 puan |
+| Likidite ihtiyacı | Portföyün ne kadarına kısa sürede ihtiyaç olabilir? | ☑ `likidite`; asgari para piyasası payı %5 / %10 / %20; yüksek ihtiyaçta en fazla sınıf 3 |
+| Faizsiz tercih | Evet ise: mevduat, faizli fon ve tahvil yerine katılma hesabı, kira sertifikası ve katılım endeksi | ☑ Yaklaşık: banka, sigorta, leasing ve aracı kurumlar dışlanır, katılım fonları kullanılır. BIST Katılım üyeliğine bakılmaz |
+| Düzenli katkı | Aylık ekleme var mı? Var ise kademeli alım planı | ⬜ Uygulanmadı |
+| Portföy büyüklüğü aralığı | Lot ve minimum tutarlar, çeşitlendirme derinliği için | ☑ Aralık yerine isteğe bağlı TL tutarı; lot hesabında kullanılır, hisse sayısını etkilemez |
+| Hariç tutulanlar | Sektör veya şirket bazlı istisnalar | ☑ Sektör ve hisse bazında |
+| Deneyim | Az / birkaç yıllık / uzun yıllar | ☑ `deneyim`; sonradan eklendi, risk puanına girer |
 
 Profil sonunda **1–7 arası risk sınıfı** hesaplanır.
 
-### 3.B Stratejik dağılım (model portföyler) — taslak
+### 3.B Stratejik dağılım (model portföyler)
 
-| Risk sınıfı | TL sabit getiri / PPF | Döviz ve eurobond | Altın | Hisse ve hisse fonu | Diğer (girişim, GYO vb.) |
+| Risk sınıfı | TL sabit getiri / PPF | Döviz ve eurobond | Altın | Hisse ve hisse fonu | Diğer (değişken, karma, fon sepeti) |
 |---|---|---|---|---|---|
 | 1 Çok muhafazakâr | 70 | 15 | 15 | 0 | 0 |
 | 2 | 55 | 15 | 15 | 15 | 0 |
@@ -66,21 +68,23 @@ Profil sonunda **1–7 arası risk sınıfı** hesaplanır.
 | 6 Büyüme | 10 | 10 | 10 | 65 | 5 |
 | 7 Agresif | 5 | 5 | 10 | 75 | 5 |
 
-❓ Oranlar bir başlangıç önerisidir. Birlikte gözden geçirilecek.
-Taktik bant: her sınıf ±10 puan (❓).
+☑ Bu oranlar uygulanıyor (`model_portfolios`).
+☑ Taktik bant: her sınıf ±10 puan (`tactical_band`).
 
 ### 3.C Hisse tarama kriterleri (BIST)
 
 **Eleme filtreleri (geçemeyen hisse değerlendirmeye girmez):**
-- Son 3 ayın ortalama günlük işlem hacmi > X milyon TL ❓
-- Piyasa değeri > X milyar TL ❓ (veya yalnızca BIST100 üyeleri)
-- Fiili dolaşımdaki pay oranı > %15 ❓
-- Yakın İzleme Pazarı, tedbirli paylar ve brüt takasa alınmış paylar hariç
-- Son 12 ayda zarar eden ve negatif özsermayeli şirketler hariç ❓
+- ☑ Son 3 ayın ortalama günlük işlem hacmi en az 50 milyon TL
+- ☑ Piyasa değeri en az 10 milyar TL (BIST100 üyeliği aranmaz)
+- ☑ Fiili dolaşımdaki pay oranı en az %15
+- ☑ Fiyat geçmişi en az 250 gün
+- ⬜ Yakın İzleme Pazarı, tedbirli paylar ve brüt takasa alınmış paylar hariç. Filtre yok; ücretsiz veri kaynağı bulunmalı
+- ☑ Son 12 ayda zarar eden şirketler hariç
+- ✅ Son bilançoda özsermayesi sıfır ya da negatif olan şirketler hariç (2026-12-23, `exclude_negative_equity`)
 
 ✅ **Karar:** Faktör ağırlıkları sabit değildir; **her çalışmada strateji seçilir**. Hazır ön ayarlardan biri seçilir ya da ağırlıklar elle girilir. Konjonktür analizi, döneme uygun gördüğü stratejiyi gerekçesiyle önerir, ama son seçim kullanıcınındır.
 
-**Strateji ön ayarları (ağırlık %, taslak):**
+**Strateji ön ayarları (ağırlık %)** ☑ `strategies`:
 
 | Strateji | Değerleme | Kârlılık | Bilanço | Büyüme | Momentum | Temettü | Konjonktür uyumu |
 |---|---|---|---|---|---|---|---|
@@ -92,29 +96,33 @@ Taktik bant: her sınıf ±10 puan (❓).
 
 **Skor bileşenleri:**
 
-| Faktör | Ölçütler | Ağırlık |
+Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geçen hisseler arasında yüzdelik sıraya çevrilir.
+
+| Faktör | Uygulanan ölçütler ☑ | Uygulanmayan ⬜ |
 |---|---|---|
-| Değerleme | F/K, PD/DD, FD/FAVÖK; sektör ortalamasına ve kendi geçmişine göre | ❓ |
-| Kârlılık | Reel özsermaye kârlılığı, FAVÖK marjı, marj trendi | ❓ |
-| Bilanço sağlamlığı | Net borç / FAVÖK, kur riski (net döviz pozisyonu), cari oran | ❓ |
-| Büyüme | Reel satış ve kâr büyümesi | ❓ |
-| Momentum | 3, 6 ve 12 aylık göreli getiri (BIST100'e göre) | ❓ |
-| Temettü | Temettü verimi ve sürekliliği | ❓ |
-| Konjonktür uyumu | Sektörün mevcut faiz, kur ve enflasyon ortamına duyarlılığı | ❓ |
+| Değerleme | F/K, PD/DD, FD/FAVÖK; sektör medyanına göre | Kendi geçmişine göre karşılaştırma |
+| Kârlılık | Özsermaye kârlılığı, FAVÖK marjı | Reel özsermaye kârlılığı, marj trendi |
+| Bilanço sağlamlığı | Net borç / FAVÖK, net döviz pozisyonu / özsermaye, cari oran; finansallarda özkaynak / aktif | – |
+| Büyüme | Satış ve kâr büyümesi (nominal, yalnızca sıralama için) | Reel büyüme |
+| Momentum | 6 aylık getiri ve son ay hariç 12 aylık getiri | 3 aylık getiri |
+| Temettü | Temettü verimi | Temettü sürekliliği |
+| Konjonktür uyumu | Konjonktür analizindeki sektör görüşü; analiz yoksa nötr | – |
 
 > Not: 2023'ten itibaren finansal tablolar enflasyon muhasebesine (TMS 29) göre hazırlanıyor. Tarihsel karşılaştırmalarda bu kırılma dikkate alınmalı, nominal büyüme rakamları yanıltıcı olabilir.
 
 ### 3.D Fon ve ETF kriterleri (TEFAS, BIST'te işlem gören fonlar)
 
-- Fon türü ve stratejisi profile uygun olmalı (para piyasası, borçlanma araçları, hisse, altın, karma, serbest, katılım vb.)
-- Fon büyüklüğü > X milyon TL, yatırımcı sayısı > Y ❓
-- 1, 3 ve 5 yıllık getiri; enflasyona ve kendi kıyas ölçütüne göre
-- Risk ayarlı getiri: Sharpe/Sortino, maksimum düşüş, oynaklık
-- Toplam gider oranı ve yönetim ücreti
-- Valör ve likidite (T+1, T+2 …), stopaj ve vergi durumu
-- Yönetici istikrarı ve getiri tutarlılığı (tek bir iyi yılın etkisini ayıklamak için)
+- ☑ Fon türü dilime uygun olmalı; serbest fonlar, genel yatırımcıya kapalı fonlar ve yurt dışı varlık payı %25'i aşan fonlar hariç
+- ☑ Fon büyüklüğü en az 500 milyon TL, yatırımcı sayısı en az 1.000 (BYF'lere yatırımcı sınırı uygulanmaz), geçmiş en az 365 gün
+- ☑ 1 yıllık getiri (ağırlık 30). ⬜ 3 ve 5 yıllık getiri, enflasyona ve kıyas ölçütüne göre getiri; fon geçmişi Kasım 2025'ten başlıyor
+- ☑ 1 yıllık Sharpe (30) ve en büyük düşüş (20). ⬜ Sortino
+- ⬜ Toplam gider oranı ve yönetim ücreti
+- ⬜ Valör ve likidite (T+1, T+2 …), stopaj ve vergi durumu
+- ☑ Getiri tutarlılığı: 3 ve 6 aylık getiri sıralamalarının ortalaması (20). ⬜ Yönetici istikrarı
 
 ### 3.E Sabit getiri ve diğer ürünler
+
+☑ Bu dilimler yalnızca TEFAS fonları ve BYF'lerle karşılanıyor. ⬜ Mevduat, tahvil/bono, eurobond ve kira sertifikası doğrudan önerilmiyor. Aşağıdaki liste ilk kapsamdır.
 
 - TL: mevduat (net getiri), para piyasası fonları, DİBS (sabit, TÜFE'ye endeksli, değişken), özel sektör tahvili ve bonosu, kira sertifikası, repo
 - Döviz: döviz mevduat, Türk eurobondları (Hazine ve şirket), eurobond fonları
@@ -125,13 +133,13 @@ Taktik bant: her sınıf ±10 puan (❓).
 
 | Kural | Öneri | Karar |
 |---|---|---|
-| Tek hisse azami ağırlığı | %10 | ❓ |
-| Tek sektör azami ağırlığı | %25 | ❓ |
-| Tek fon azami ağırlığı | %20 | ❓ |
-| Asgari hisse sayısı (hisse dilimi varsa) | 8 | ❓ |
-| Nakit / likidite tamponu | %5 | ❓ |
-| Yeniden dengeleme eşiği | Hedeften ±5 puan sapma veya 3 ayda bir | varsayılan olarak uygulandı (`monitoring`) |
-| Gözden geçirme tetikleyicileri | Bir hissede %20 düşüş, bilanço dönemi, kritik KAP bildirimi | %20 düşüş ve elemeden çıkma uygulandı; bilanço dönemi ve KAP takibi yok |
+| Tek hisse azami ağırlığı | %10 | ☑ %10 |
+| Tek sektör azami ağırlığı | %25 | ☑ %30; portföyün tamamına değil, doğrudan hisse dilimine uygulanır |
+| Tek fon azami ağırlığı | %20 | ☑ %20; yeterli aday yoksa uyarıyla aşılabilir |
+| Asgari hisse sayısı (hisse dilimi varsa) | 8 | ☑ 8, en fazla 15; hisse diliminin %70'i doğrudan hisse, %30'u fon. Dilim %10'dan küçükse yalnızca fon |
+| Nakit / likidite tamponu | %5 | ☑ Likidite cevabına göre %5 / %10 / %20, para piyasası fonunda |
+| Yeniden dengeleme eşiği | Hedeften ±5 puan sapma veya 3 ayda bir | ☑ `monitoring` |
+| Gözden geçirme tetikleyicileri | Bir hissede %20 düşüş, bilanço dönemi, kritik KAP bildirimi | ☑ %20 düşüş ve elemeden çıkma. ⬜ Bilanço dönemi ve KAP takibi |
 
 ## 4. Konjonktür analizi
 
@@ -162,7 +170,7 @@ Taktik bant: her sınıf ±10 puan (❓).
 | Finansal tablolar | İş Yatırım MaliTablo | Her istekte 4 dönem; bankalar UFRS formatında |
 | Hisse, endeks, kur fiyatları | Yahoo Finance (yfinance) | Gecikmeli, gayriresmî |
 | Haber ve gündem | `/konjonktur` becerisinin web araması | Kaynak gösterimi zorunlu |
-| Mevduat ve tahvil getirileri | TCMB EVDS, Hazine | ❓ Seriler anahtar alınınca eklenecek |
+| Mevduat ve tahvil getirileri | TCMB EVDS | ☑ TL mevduat faizi (3 aya kadar) çekiliyor. ⬜ Tahvil getirileri eklenmedi |
 
 ✅ **Karar:** Ücretli hizmet kullanılmayacak. Yalnızca ücretsiz kaynaklar kullanılır. Gayriresmî kaynaklar bozulabileceği için her veri kaynağı ayrı bir modülde tutulur, biri bozulursa yalnızca o modül değiştirilir. Her verinin çekildiği tarih raporda gösterilir.
 
@@ -185,10 +193,10 @@ Streamlit uygulaması                       Claude Code (abonelik)
 1. Profil + strateji seçimi
 2. Veri çekme, tarama, skorlama
 3. Analiz paketi yazar ──────────────────► /konjonktur becerisi
-   data/runs/<tarih>/paket.json              - paketi okur
+   data/analysis/<tarih>/paket.json          - paketi okur
                                              - web'de güncel haber ve veri araştırır
                                              - analiz yazar
-4. Analizi okur ◄────────────────────────── data/runs/<tarih>/analiz.json
+4. Analizi okur ◄────────────────────────── data/analysis/<tarih>/analiz.json
 5. Taktik ayarı bantlar içinde uygular
 6. Nihai rapor
 ```
@@ -200,7 +208,7 @@ Streamlit uygulaması                       Claude Code (abonelik)
 
 ## 7. Aşamalar
 
-1. **Kriterlerin netleşmesi** (bu belge) → kabul
+1. ✅ **Kriterlerin netleşmesi** (bu belge); varsayılan değerlerle uygulandı, ☑ maddeler istendiğinde değiştirilebilir
 2. ✅ **Veri katmanı:** EVDS, TEFAS ve fiyat verilerinin çekilmesi, yerelde saklanması (2026-12-22)
 3. ✅ **Kural motoru:** profil → risk sınıfı → dağılım → tarama → skor → portföy (2026-12-22; ayarlar `config/rules.yaml`)
 4. ✅ **Konjonktür modülü:** veri paketi, `/konjonktur` becerisi, şema doğrulama, taktik ayar (2026-12-22)
@@ -214,10 +222,17 @@ Streamlit uygulaması                       Claude Code (abonelik)
 - Strateji ve faktör ağırlıkları her çalışmada seçilir (3.C)
 - Arayüz Streamlit (6)
 - Ücretli hizmet yok. Yapay zekâ analizi Claude Code içinde, abonelikle yapılır (5, 6)
+- Negatif özsermayeli şirketler elenir (3.C, 2026-12-23)
 
-**Hâlâ açık olanlar.** Varsayılan değerlerle başlanır, hepsi ayar dosyasından değiştirilebilir:
-1. Model portföy oranları (3.B)
+**Varsayılanla çalışan, istenirse değiştirilecek değerler** (`config/rules.yaml`):
+1. Model portföy oranları (3.B) ve taktik bant (±10 puan)
 2. Hisse eleme eşikleri: işlem hacmi, piyasa değeri, halka açıklık (3.C)
 3. Fon eleme eşikleri: fon büyüklüğü, yatırımcı sayısı (3.D)
 4. Portföy kuralları: yoğunlaşma sınırları, yeniden dengeleme (3.F)
-5. Taktik bant genişliği (±10 puan)
+
+**Uygulanmamış işler:**
+1. Yakın İzleme Pazarı, tedbirli ve brüt takastaki payların elenmesi (3.C)
+2. Düzenli katkı sorusu ve kademeli alım planı (3.A)
+3. Ek hisse ölçütleri: geçmiş değerleme, marj trendi, reel büyüme, temettü sürekliliği (3.C)
+4. Fon ücretleri, valör ve vergi (3.D)
+5. Bilanço dönemi ve KAP takibi (3.F)

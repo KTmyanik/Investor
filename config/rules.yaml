@@ -90,6 +90,7 @@ stock_filters:
   min_avg_turnover_try: 50000000     # son 3 ay ortalama günlük işlem hacmi (TL)
   min_price_history_days: 250
   exclude_loss_makers: true          # son 12 ay net kâr negatif olanlar
+  exclude_negative_equity: true      # son bilançoda özsermayesi sıfır ya da negatif olanlar
 # Faizsiz tercihte dışlanan sektörler. YAKLAŞIK bir filtredir; asıl ölçüt BIST Katılım
 # endeksi üyeliğidir ve elimizde bu liste yok.
 faizsiz_exclude_sectors: [Bankacılık, Sigorta, Fin.Kiralama ve Faktoring, Aracı Kurumlar]
