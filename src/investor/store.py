@@ -79,6 +79,24 @@ CREATE TABLE IF NOT EXISTS stock_measures (
     PRIMARY KEY (disclosure_id, symbol, measure)
 );
 
+CREATE TABLE IF NOT EXISTS stock_disclosures (
+    disclosure_id BIGINT,      -- KAP bildirim numarası: kap.org.tr/tr/Bildirim/<no>
+    symbol        VARCHAR,
+    published_at  TIMESTAMP,
+    subject       VARCHAR,     -- KAP konusu: Finansal Rapor, Özel Durum Açıklaması, ...
+    summary       VARCHAR,
+    period        VARCHAR,     -- yalnızca raporlarda: 2026 9 Aylık
+    corrected     BOOLEAN,     -- önceki bir bildirimin düzeltilmiş hâli
+    PRIMARY KEY (disclosure_id, symbol)
+);
+
+CREATE TABLE IF NOT EXISTS report_calendar (
+    symbol   VARCHAR,
+    period   VARCHAR,          -- 2026 Yıllık
+    due_date DATE,             -- KAP'a göre finansal rapor için son gün
+    PRIMARY KEY (symbol, period)
+);
+
 CREATE TABLE IF NOT EXISTS stock_ratios (
     snapshot_date DATE,
     symbol        VARCHAR,
@@ -128,6 +146,8 @@ TABLE_COLUMNS = {
                "free_float_pct", "capital_mn_try", "updated_at"],
     "stock_markets": ["symbol", "market", "updated_at"],
     "stock_measures": ["symbol", "measure", "start_date", "end_date", "disclosure_id", "published_at"],
+    "stock_disclosures": ["disclosure_id", "symbol", "published_at", "subject", "summary", "period", "corrected"],
+    "report_calendar": ["symbol", "period", "due_date"],
     "stock_ratios": ["snapshot_date", "symbol", "pe", "ev_ebitda", "ev_sales", "pb", "last_period"],
     "prices": ["date", "symbol", "open", "high", "low", "close", "adj_close", "volume"],
     "financials": ["symbol", "period", "item_code", "item_name", "value", "financial_group"],

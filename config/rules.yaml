@@ -178,4 +178,37 @@ monitoring:
   stock_drop_from_cost: 20     # hisse alış maliyetinin %20 altına inerse gözden geçir
   analysis_max_age_days: 7     # konjonktür analizi bu kadar gün eskiyse yenile
   data_max_age_days: 4         # fiyat verisi bu kadar gün eskiyse güncelle
+  # KAP bildirimleri. Konular başlangıçlarıyla eşleşir. "onemli" olanlar uyarı verir, "gurultu" olanlar
+  # gösterilmez, kalanlar yalnızca listelenir. Finansal rapor her zaman uyarı verir.
+  disclosure_days: 14          # son kaç günün bildirimleri gösterilsin
+  report_due_days: 30          # finansal rapor son tarihine bu kadar gün kala haber ver
+  disclosures_max_age_days: 3  # bildirim verisi bundan eskiyse haber ver
+  onemli_bildirimler:
+    - Sermaye Artırımı
+    - Birleşme İşlemleri
+    - Bölünme İşlemleri
+    - Kar Payı Dağıtım
+    - Geleceğe Dönük Değerlendirmeler
+    - Finansal Tablo ve-veya Dipnot Değişikliği
+    - Finansal Duran Varlık Satışı
+    - Pay Alım Teklifi
+    - Ayrılma Hakkı
+    - Ortaklık Aleyhine Dava
+    - Haber ve Söylentilere
+    - Olağan Dışı Fiyat
+    - Faaliyetlerin Kısmen veya Tamamen Durdurulması
+    - TTK'nın 376
+  gurultu_bildirimler:
+    - Pay Dışında Sermaye Piyasası Aracı
+    - Pay Dışı Sermaye Piyasası Aracı
+    - Yatırım Kuruluşu Varant
+    - İhraç Tavanına
+    - Payların Geri Alınmasına
+    - Sorumluluk Beyanı
+    - Faaliyet Raporu
+    - Kurumsal Yönetim İlkelerine
+    - Yönetim Kurulu Komiteleri
+    - Bağımsız Denetim Kuruluşunun
+    - Bilgilendirme Politikası
+    - Şirket Merkezi
   min_days_for_accuracy: 20    # isabet ölçümü bu kadar gün geçmeden yorumlanmaz

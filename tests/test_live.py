@@ -52,6 +52,14 @@ def test_kap_live():
     assert not client.fetch_vbts(items[0]).empty
 
 
+def test_kap_disclosures_live():
+    client, today = KapClient(), dt.date.today()
+    df = client.fetch_disclosures(today - dt.timedelta(days=8), today)
+    assert len(df) > 200 and "Özel Durum Açıklaması" in set(df["subject"])
+    calendar = client.fetch_report_calendar(today, today + dt.timedelta(days=120))
+    assert calendar["symbol"].nunique() > 500 and (calendar["due_date"] >= today).all()
+
+
 def test_yahoo_prices_live():
     df = prices.fetch_history(["THYAO.IS", "XU100.IS"], dt.date.today() - dt.timedelta(days=20))
     assert set(df.symbol) == {"THYAO.IS", "XU100.IS"}

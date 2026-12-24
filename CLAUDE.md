@@ -32,11 +32,11 @@ Kullanıcıyla Türkçe konuşulur. Kullanıcı kararları kendisi verir, seçen
 
 | Yer | Görev |
 |---|---|
-| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço), `kap` (pazar, VBTS tedbirleri), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
+| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço), `kap` (pazar, VBTS tedbirleri, şirket bildirimleri, bilanço takvimi), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
 | `src/investor/update.py`, `store.py` | Veriyi çekip `data/investor.duckdb` dosyasına yazar. Yalnızca eksik günleri çeker. |
 | `src/investor/engine/` | Kural motoru: `profile` → risk sınıfı 1–7, `allocation` → dağılım ve taktik, `scoring` → hisse eleme ve faktör puanı, `funds` → fon eleme ve puanı, `portfolio` → tutar ve lot, `report` → Markdown rapor, `run` → komut satırı ve kayıt (`data/runs/<zaman>/`). |
 | `src/investor/konjonktur/` | `paket` → `data/analysis/<tarih>/paket.json`, `schema` → `analiz.json` doğrulaması. |
-| `src/investor/izleme/` | Portföy kaydı (`data/portfoy/islemler.csv`), değerleme, yeniden dengeleme uyarıları, geçmiş önerilerin isabeti. |
+| `src/investor/izleme/` | Portföy kaydı (`data/portfoy/islemler.csv`), değerleme, yeniden dengeleme uyarıları, KAP bildirimi ve bilanço uyarıları (`bildirim`), geçmiş önerilerin isabeti. |
 | `src/investor/app.py` | Streamlit arayüzü: Öneri, Portföy, İsabet, Konjonktür, Geçmiş, Veri sayfaları. |
 | `config/rules.yaml` | Bütün eşikler ve ağırlıklar: model portföyler, eleme filtreleri, stratejiler, fon kuralları, izleme eşikleri. |
 | `config/settings.yaml` | Veri ayarları ve EVDS seri kodları (EVDS kataloğundan doğrulandı). |
@@ -50,7 +50,7 @@ Kaynakların hiçbiri (EVDS dışında) belgelenmiş bir API değildir; biçim d
   Pencere kapanınca uygulama durur.
 - Kullanıcının uygulaması 8501'i tutuyorsa önizleme için `.claude/launch.json` içindeki `investor-deneme`
   ayarını kullan (port 8511). Kullanıcının çalışan uygulamasını kapatma.
-- Testler: `.venv\Scripts\python -m pytest` (107 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
+- Testler: `.venv\Scripts\python -m pytest` (115 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
 - Veri güncelleme: `.venv\Scripts\python -m investor.update` (yaklaşık 1 dakika; ilk yükleme yaklaşık 10 dakika).
 - Konjonktür analizi: kullanıcı "konjonktür analizi yap" ya da `/konjonktur` der; beceri adımları izlenir.
 
@@ -75,7 +75,10 @@ izleme. Son eklenen: Öneri sayfasında strateji seçeneklerinin üzerine gelinc
 - Fon yönetim ücretleri hesaba katılmıyor.
 - Büyüme oranları nominal (enflasyon muhasebesi); yalnızca hisseleri birbirine göre sıralamak için kullanılıyor.
 - Geçmişe dönük test yapılamaz: bilanço ve oranlar yalnızca bugünün değeriyle saklanıyor; fon geçmişi Kasım 2025'ten başlıyor.
-- İzleme bilanço dönemlerini ve tedbir dışındaki KAP bildirimlerini takip etmiyor; mevduat faizi elle "al" işlemi olarak girilir.
+- KAP bildirimleri konu başlığına göre sınıflanır (`rules.yaml > monitoring`), metin okunmaz. "Özel Durum Açıklaması"
+  konusu her şeyi kapsayabildiği için yalnızca listelenir, uyarı vermez. Bilanço takvimindeki konu kimlikleri
+  `kap.py` içinde sabittir; KAP yeni bir kimlik eklerse o şirketler takvimde görünmez.
+- Mevduat faizi elle "al" işlemi olarak girilir.
 - Arayüz için otomatik test yok; değişiklikler tarayıcıda elle denenir.
 - İleride değerlendirilecek fikir: Streamlit'teki bir düğmenin Claude Code'u `claude -p` ile başlatması.
   Abonelik koşullarına uygun olup olmadığı önce doğrulanmalı.

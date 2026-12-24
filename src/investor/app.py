@@ -26,6 +26,7 @@ from investor.engine.profile import Profile
 from investor.engine.report import render
 from investor.engine.rules import ASSET_CLASSES, ASSET_LABELS, FACTORS, load_rules
 from investor.engine.run import RUNS_DIR, load_analysis, recommend, save
+from investor.izleme import bildirim as B
 from investor.izleme import isabet as IS
 from investor.izleme import portfoy as PF
 from investor.izleme import uyari as UY
@@ -425,6 +426,31 @@ def page_gecmis() -> None:
 
 
 # --- Portföy sayfası ----------------------------------------------------------------------
+def show_alerts(alerts: list[dict[str, str]]) -> None:
+    for a in alerts:
+        (st.warning if a["seviye"] == "uyari" else st.info)(f"**{a['konu']}:** {a['mesaj']}")
+
+
+def show_disclosures(df: pd.DataFrame) -> None:
+    days = load_rules()["monitoring"]["disclosure_days"]
+    st.subheader("Şirket bildirimleri")
+    if df.empty:
+        st.caption(f"Son {days} günde gösterilecek KAP bildirimi yok.")
+        return
+    st.dataframe(pd.DataFrame({
+        "Tarih": df["published_at"], "Kod": df["symbol"], "KAP": df["url"], "Konu": df["subject"],
+        "Özet": df["summary"].where(df["summary"] != "", df["period"]),
+    }), hide_index=True, use_container_width=True, column_config={
+        "Tarih": st.column_config.DatetimeColumn(format="DD.MM.YYYY", width="small"),
+        "Kod": st.column_config.TextColumn(width=60),
+        "Konu": st.column_config.TextColumn(width="medium"),
+        "Özet": st.column_config.TextColumn(width="large"),
+        "KAP": st.column_config.LinkColumn(display_text="aç", width=50),
+    })
+    st.caption(f"Son {days} gün. Tahvil kuponu, günlük pay geri alımı gibi rutin konular gösterilmez "
+               "(config/rules.yaml > monitoring > gurultu_bildirimler).")
+
+
 TUR_HELP = "hisse: THYAO · fon: TEFAS kodu (HVT, ZTR) · doviz: USD, EUR · altin: GRAM · nakit: TL (fiyat 1)"
 
 
@@ -476,12 +502,25 @@ def page_portfoy() -> None:
         except Exception as e:  # noqa: BLE001 — geçersiz satır
             st.error(f"Kaydedilmedi: {e}")
     if tx.empty:
+        target = [p["kod"] for p in run["pozisyonlar"] if p["tur"] == "hisse"] if run else []
+        if target:
+            con = connect()
+            try:
+                alerts, disclosures = B.alerts(con, target), B.recent(con, target)
+            finally:
+                con.close()
+            st.subheader("Hedef önerideki hisseler")
+            st.caption("Portföyde işlem olmadığı için hedef önerideki hisselerin KAP bildirimleri gösteriliyor.")
+            show_alerts(alerts)
+            show_disclosures(disclosures)
         return
 
     con = connect()
     try:
         v = PF.value(con, tx)
         alerts = UY.check(con, v, run, analysis_day())
+        held = v.positions.loc[v.positions["tur"] == "hisse", "kod"].tolist() if len(v.positions) else []
+        disclosures = B.recent(con, held)
     finally:
         con.close()
 
@@ -493,8 +532,7 @@ def page_portfoy() -> None:
     c[2].metric("Kâr / zarar", tl(pnl), f"%{pnl / v.cost * 100:.2f}".replace(".", ",") if v.cost else None)
     c[3].metric("Gerçekleşen kâr", tl(v.realized))
 
-    for a in alerts:
-        (st.warning if a["seviye"] == "uyari" else st.info)(f"**{a['konu']}:** {a['mesaj']}")
+    show_alerts(alerts)
 
     if run:
         st.subheader("Hedef dağılıma göre")
@@ -516,6 +554,8 @@ def page_portfoy() -> None:
         "Adet": p["adet"].round(4), "Ort. maliyet": p["ort_maliyet"].round(4), "Fiyat": p["fiyat"].round(4),
         "Fiyat tarihi": p["fiyat_tarihi"], "Ad": p["ad"],
     }), hide_index=True, use_container_width=True)
+    if held:
+        show_disclosures(disclosures)
 
 
 # --- İsabet sayfası ----------------------------------------------------------------------

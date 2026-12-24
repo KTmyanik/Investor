@@ -27,6 +27,10 @@ stocks:
 # KAP: hisselerin pazarı ve VBTS tedbir duyuruları. Tedbirler yaklaşık 1 ay sürer.
 kap:
   lookback_days: 45
+  # Şirket bildirimleri ve finansal rapor takvimi (Portföy sayfasındaki uyarılar)
+  disclosure_history_days: 30   # ilk yüklemede geriye kaç gün
+  disclosure_overlap_days: 14   # düzeltilen bildirimler için geriye taşma
+  calendar_days: 120            # takvimde ileriye kaç gün
 
 prices:
   history_days: 800

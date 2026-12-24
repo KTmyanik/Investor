@@ -4,7 +4,8 @@
     python -m investor.update --only funds    # yalnızca fonlar
     python -m investor.update --only stocks,prices
 
-Adımlar: stocks (hisse evreni ve oranlar) -> kap (pazar ve tedbirler) -> prices -> financials -> funds -> macro.
+Adımlar: stocks (hisse evreni ve oranlar) -> kap (pazar ve tedbirler) -> bildirimler (şirket bildirimleri
+ve bilanço takvimi) -> prices -> financials -> funds -> macro.
 Her adım bağımsızdır: biri hata verirse diğerleri yine çalışır; sonuçlar fetch_log tablosuna yazılır.
 İlk çalıştırma geçmiş veriyi çektiği için uzun sürer; sonrakiler yalnızca eksik günleri çeker.
 """
@@ -51,14 +52,7 @@ def update_kap(con: duckdb.DuckDBPyConnection, client: KapClient | None = None) 
     client = client or KapClient()
     today = dt.date.today()
     markets = client.fetch_markets().assign(updated_at=dt.datetime.now())
-    con.execute("BEGIN")
-    try:  # pazarı değişen ya da kottan çıkan hissenin eski kaydı kalmasın
-        con.execute("DELETE FROM stock_markets")
-        n = store.upsert(con, "stock_markets", markets)
-        con.execute("COMMIT")
-    except Exception:
-        con.execute("ROLLBACK")
-        raise
+    n = _replace(con, "stock_markets", markets)  # pazarı değişen ya da kottan çıkan hissenin eski kaydı kalmasın
 
     known = {r[0] for r in con.execute("SELECT DISTINCT disclosure_id FROM stock_measures").fetchall()}
     items = client.list_vbts(today - dt.timedelta(days=settings()["kap"]["lookback_days"]), today)
@@ -72,6 +66,35 @@ def update_kap(con: duckdb.DuckDBPyConnection, client: KapClient | None = None) 
     if failed:  # okunamayan duyuru kaydedilmez, sonraki güncellemede yeniden denenir
         raise ValueError(f"{len(failed)} tedbir duyurusu okunamadı: " + "; ".join(failed))
     return f"{n} hissenin pazarı, {len(items)} tedbir duyurusu ({len(new)} yeni)"
+
+
+def _replace(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame) -> int:
+    """Tablonun tamamını yeniler; yazma başarısız olursa eski içerik kalır."""
+    con.execute("BEGIN")
+    try:
+        con.execute(f"DELETE FROM {table}")
+        n = store.upsert(con, table, df)
+        con.execute("COMMIT")
+        return n
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
+def update_disclosures(con: duckdb.DuckDBPyConnection, client: KapClient | None = None) -> str:
+    """Şirket bildirimleri ve finansal rapor takvimi (izleme uyarıları için)."""
+    client, cfg = client or KapClient(), settings()["kap"]
+    today = dt.date.today()
+    start = today - dt.timedelta(days=cfg["disclosure_history_days"])
+    last = con.execute("SELECT max(published_at) FROM stock_disclosures").fetchone()[0]
+    if last:  # yakın geçmiş yeniden okunur: sonradan düzeltilen bildirimler yakalansın
+        start = max(start, last.date() - dt.timedelta(days=cfg["disclosure_overlap_days"]))
+    df = client.fetch_disclosures(start, today)
+    con.execute("DELETE FROM stock_disclosures WHERE published_at >= ?", [start])
+    n = store.upsert(con, "stock_disclosures", df)
+    calendar = client.fetch_report_calendar(today, today + dt.timedelta(days=cfg["calendar_days"]))
+    m = _replace(con, "report_calendar", calendar)
+    return f"{start} sonrası {n} bildirim satırı, {m} beklenen finansal rapor"
 
 
 def update_prices(con: duckdb.DuckDBPyConnection) -> str:
@@ -185,6 +208,7 @@ class _Skip(Exception):
 STEPS: dict[str, Callable[[duckdb.DuckDBPyConnection], str]] = {
     "stocks": update_stocks,
     "kap": update_kap,
+    "bildirimler": update_disclosures,
     "prices": update_prices,
     "financials": update_financials,
     "funds": update_funds,

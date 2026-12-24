@@ -16,6 +16,7 @@ from ..engine import scoring as S
 from ..engine.profile import Profile
 from ..engine.rules import ASSET_LABELS, load_rules
 from ..sources.prices import to_yahoo
+from . import bildirim
 from .portfoy import Valuation, rebalance_plan
 
 
@@ -114,7 +115,10 @@ def check(con: duckdb.DuckDBPyConnection, v: Valuation, run: dict[str, Any] | No
             out.append(_alert("uyari", "Eleme",
                 f"{sym} motorun elemesini artık geçmiyor: {why}. Yeni öneride yer almaz."))
 
-    # 4) Veri tazeliği
+    # 4) KAP bildirimleri ve bilanço takvimi
+    out += bildirim.alerts(con, eq["kod"].tolist(), rules, today)
+
+    # 5) Veri tazeliği
     stale = [r for r in pos.itertuples() if r.fiyat_tarihi is not None and (today - r.fiyat_tarihi).days > m["data_max_age_days"]]
     if stale:
         out.append(_alert("bilgi", "Veri",

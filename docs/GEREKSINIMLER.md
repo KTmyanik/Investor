@@ -140,7 +140,7 @@ Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geç
 | Asgari hisse sayısı (hisse dilimi varsa) | 8 | ☑ 8, en fazla 15; hisse diliminin %70'i doğrudan hisse, %30'u fon. Dilim %10'dan küçükse yalnızca fon |
 | Nakit / likidite tamponu | %5 | ☑ Likidite cevabına göre %5 / %10 / %20, para piyasası fonunda |
 | Yeniden dengeleme eşiği | Hedeften ±5 puan sapma veya 3 ayda bir | ☑ `monitoring` |
-| Gözden geçirme tetikleyicileri | Bir hissede %20 düşüş, bilanço dönemi, kritik KAP bildirimi | ☑ %20 düşüş ve elemeden çıkma. ⬜ Bilanço dönemi ve KAP takibi |
+| Gözden geçirme tetikleyicileri | Bir hissede %20 düşüş, bilanço dönemi, kritik KAP bildirimi | ☑ %20 düşüş, elemeden çıkma, yeni finansal rapor, rapor için son tarihe 30 gün kalması ve önemli KAP bildirimleri (`monitoring`) |
 
 ## 4. Konjonktür analizi
 
@@ -169,6 +169,7 @@ Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geç
 | Fon verileri | TEFAS `/api/funds/` uçları | Nisan 2026'da yenilendi; resmî belgesi yok. Tek istekte en fazla 1 ay, sık istekte 429 |
 | Hisse evreni ve oranlar | İş Yatırım Temel Değerler sayfası | Tek istekte tüm BIST: sektör, piyasa değeri, halka açıklık, F/K, PD/DD, FD/FAVÖK |
 | Pazar ve tedbirler | KAP Pazarlar sayfası ve bildirim sorgusu | Resmî ama belgesiz. Tedbirler Borsa İstanbul'un VBTS duyuru metninden okunur; sorgu en fazla 2.000 kayıt döndürür |
+| Şirket bildirimleri ve bilanço takvimi | KAP bildirim ve beklenen bildirim sorguları | Resmî ama belgesiz. Takvim hisse kodu vermez, şirket unvanıyla eşleştirilir |
 | Finansal tablolar | İş Yatırım MaliTablo | Her istekte 4 dönem; bankalar UFRS formatında |
 | Hisse, endeks, kur fiyatları | Yahoo Finance (yfinance) | Gecikmeli, gayriresmî |
 | Haber ve gündem | `/konjonktur` becerisinin web araması | Kaynak gösterimi zorunlu |
@@ -226,6 +227,8 @@ Streamlit uygulaması                       Claude Code (abonelik)
 - Ücretli hizmet yok. Yapay zekâ analizi Claude Code içinde, abonelikle yapılır (5, 6)
 - Negatif özsermayeli şirketler elenir (3.C, 2026-12-23)
 - Yakın İzleme Pazarı ile brüt takas ve daha ağır tedbirli paylar elenir (3.C, 2026-12-23)
+- Bilanço dönemi ve KAP bildirimleri izlenir (3.F, 2026-12-23)
+- Düzenli katkı ve kademeli alım planı şimdilik yapılmayacak (3.A, 2026-12-23)
 
 **Varsayılanla çalışan, istenirse değiştirilecek değerler** (`config/rules.yaml`):
 1. Model portföy oranları (3.B) ve taktik bant (±10 puan)
@@ -234,7 +237,6 @@ Streamlit uygulaması                       Claude Code (abonelik)
 4. Portföy kuralları: yoğunlaşma sınırları, yeniden dengeleme (3.F)
 
 **Uygulanmamış işler:**
-1. Düzenli katkı sorusu ve kademeli alım planı (3.A)
+1. Düzenli katkı sorusu ve kademeli alım planı (3.A); ertelendi
 2. Ek hisse ölçütleri: geçmiş değerleme, marj trendi, reel büyüme, temettü sürekliliği (3.C)
 3. Fon ücretleri, valör ve vergi (3.D)
-4. Bilanço dönemi ve KAP takibi (3.F)
