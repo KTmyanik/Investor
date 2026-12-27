@@ -30,6 +30,7 @@ HEADERS = {
     "Origin": "https://www.tefas.gov.tr",
     "Referer": "https://www.tefas.gov.tr/tr/fon-verileri",
 }
+INFO_EP = "fonProfilBilgiGetir"
 ALLOCATION_META = {"tarih", "fonkodu", "fonunvan", "bilfiyat", "rn", "fontipi", "fonturaciklama"}
 
 # Sıra önemli: ilk eşleşen kategori kazanır.
@@ -150,11 +151,22 @@ def parse_allocation(rows: Iterable[dict]) -> pd.DataFrame:
     return pd.DataFrame(out, columns=["date", "code", "asset", "weight"])
 
 
+def parse_info(rows: list[dict]) -> dict | None:
+    """Fon profili. Alan adları fon tarafına göredir: fonSatisValor sitede "Fon Satış Valörü" (yatırımcının
+    satışı), fonGeriAlisValor "Fon Alış Valörü" olarak görünür (AAV sayfasıyla doğrulandı, 2026-12-27)."""
+    if not rows:
+        return None
+    r = rows[0]
+    return {"code": r["fonKodu"], "buy_days": plain_float(r["fonGeriAlisValor"]), "sell_days": plain_float(r["fonSatisValor"]),
+            "last_order_time": r.get("sonIsSaat"), "tefas_status": r.get("tefasDurum")}
+
+
 class TefasClient:
-    def __init__(self, http: Http | None = None):
+    def __init__(self, http: Http | None = None, pause: float | None = None):
         cfg = settings()["tefas"]
         self.retry_pause: float = cfg["retry_pause"]
-        self.http = http or Http(headers=HEADERS, pause=cfg["request_pause"], retry_pause=self.retry_pause)
+        self.http = http or Http(headers=HEADERS, pause=cfg["request_pause"] if pause is None else pause,
+                                 retry_pause=self.retry_pause)
         self.chunk_days: int = cfg["chunk_days"]
 
     def _post(self, endpoint: str, body: dict) -> list[dict]:
@@ -179,6 +191,10 @@ class TefasClient:
             log.info("TEFAS %s %s %s..%s: %d satır", endpoint, fund_type, s, e, len(chunk))
             rows.extend(chunk)
         return rows
+
+    def fetch_info(self, code: str) -> dict | None:
+        """Tek fonun valörü, son işlem saati ve TEFAS durumu."""
+        return parse_info(self._post(INFO_EP, {"dil": "TR", "fonKodu": code}))
 
     def fetch_prices(self, fund_type: str, start: dt.date, end: dt.date,
                      code: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:

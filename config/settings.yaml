@@ -16,6 +16,8 @@ tefas:
   chunk_days: 28             # API en fazla 1 aylık aralık kabul ediyor
   request_pause: 2.0         # istekler arası bekleme; TEFAS sık istekte 429 döndürüyor
   retry_pause: 45.0          # 429 sonrası bekleme; TEFAS engeli yaklaşık 45 sn sürüyor
+  info_pause: 0.5            # fon bilgisi (valör) istekleri arası bekleme
+  info_max_age_days: 7       # valör ve TEFAS durumu bu kadar günde bir yenilenir (yaklaşık 2 dakika)
   allocation: true           # fon portföy dağılımını (hisse/tahvil/mevduat payları) da çek
 
 # BIST hisse evreni (İş Yatırım Temel Değerler sayfası)
@@ -34,6 +36,9 @@ kap:
 
 prices:
   history_days: 800
+  # BIST'te günlük fiyat sınırı %10'dur. Düzeltilmiş kapanışı bir günde bundan fazla oynayan hissede bölünme ya da
+  # sermaye artırımı hatalı işlenmiş sayılır: geçmişi İş Yatırım'dan alınır. Sıçrama yine kalırsa momentum nötr olur.
+  max_daily_move: 0.11
   batch_size: 50
   # Kıyas ve piyasa göstergeleri (Yahoo Finance sembolleri)
   benchmarks:
@@ -45,6 +50,7 @@ prices:
 
 financials:
   quarters: 8                # her hisse için son kaç çeyrek
+  annual_years: 5            # temettü sürekliliği için son kaç yılın yıllık tablosu
   request_pause: 0.5
   bank_sectors: [Bankacılık] # bu sektörler UFRS formatında raporluyor
 

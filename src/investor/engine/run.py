@@ -35,7 +35,8 @@ from ..konjonktur.schema import validate as validate_analysis
 
 RUNS_DIR = ROOT / "data" / "runs"
 CANDIDATE_COLUMNS = ["symbol", "name", "sector", "skor", "F_degerleme", "F_karlilik", "F_bilanco", "F_buyume",
-                     "F_momentum", "F_temettu", "F_konjonktur", "pe", "pb", "roe", "ret_12_1", "div_yield",
+                     "F_momentum", "F_temettu", "F_konjonktur", "pe", "pb", "pb_own", "roe", "margin_trend",
+                     "rev_growth", "ni_growth", "ret_12_1", "div_yield", "div_continuity",
                      "eksik_faktorler"]
 
 
@@ -100,6 +101,7 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
     pm["symbol"] = pm["yahoo"].str.removesuffix(".IS")
     fm = D.financial_metrics(con, stocks["symbol"].tolist())
     universe = stocks.merge(pm, on="symbol", how="left").merge(fm, on="symbol", how="left")
+    universe = universe.merge(D.pb_history(con, stocks, as_of), on="symbol", how="left")
     passed, rejected = S.screen(universe, profile, rules)
     audit.append(f"Hisse evreni {len(universe)}; elemeyi geçen {len(passed)}")
     scored = S.score(S.add_derived(passed, analysis.get("sektor_gorusleri")), fw)
@@ -112,7 +114,9 @@ def recommend(profile: Profile, con: duckdb.DuckDBPyConnection, rules: dict[str,
     # 5) Portföy
     b = build(w3, buffer, profile, rules, scored, funds_ok, fw)
     audit += b.notes
-    b.warnings += measure_warnings(b.positions, scored)
+    b.warnings += measure_warnings(b.positions, scored) + jump_warnings(b.positions, scored)
+    if profile.faizsiz and stocks["katilim"].isna().all():
+        b.warnings.append("BIST Katılım endeksi listesi alınmamış; faizsiz filtre yalnızca sektöre bakıyor. Verileri güncelle.")
     dates = D.data_as_of(con)
     if w := measures_age_warning(dates["pazar_tedbir"], rules, as_of):
         b.warnings.append(w)
@@ -155,6 +159,14 @@ def measure_warnings(positions: list[dict], scored) -> list[str]:
     hit = scored[scored["symbol"].isin(held) & scored["measure"].notna()]
     return [f"{r.symbol}: Borsa İstanbul tedbiri var, {MEASURE_LABELS[r.measure]} "
             f"(son gün {r.measure_end:%d.%m.%Y})" for r in hit.itertuples()]
+
+
+def jump_warnings(positions: list[dict], scored) -> list[str]:
+    """Fiyat geçmişinde açıklanamayan sıçrama olan önerilen hisseler."""
+    held = {p["kod"] for p in positions if p["tur"] == "hisse"}
+    hit = scored[scored["symbol"].isin(held) & scored["price_jump"].notna()]
+    return [f"{r.symbol}: fiyat geçmişinde açıklanamayan sıçrama var ({r.price_jump:%d.%m.%Y}); momentum puanı nötr sayıldı"
+            for r in hit.itertuples()]
 
 
 def measures_age_warning(updated: str | None, rules: dict[str, Any], as_of: dt.date | None = None) -> str | None:

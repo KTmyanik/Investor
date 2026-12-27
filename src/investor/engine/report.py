@@ -17,6 +17,11 @@ def _p(x: float | None, digits: int = 1) -> str:
     return "–" if x is None else f"%{x:.{digits}f}".replace(".", ",")
 
 
+def valor(p: dict[str, Any]) -> str:
+    v = p.get("satis_valoru")
+    return "–" if v is None else f"T+{v}"
+
+
 REJIM_LABELS = {
     "para_politikasi": "Para politikası", "enflasyon": "Enflasyon", "kur": "Kur", "risk_istahi": "Risk iştahı",
 }
@@ -91,11 +96,11 @@ def render(r: dict[str, Any]) -> str:
 
     L += ["", "## Pozisyonlar", ""]
     has_amount = any("tutar" in p for p in r["pozisyonlar"])
-    head = "| Dilim | Kod | Ad | Ağırlık | Skor |" + (" Tutar | Adet |" if has_amount else "")
+    head = "| Dilim | Kod | Ad | Ağırlık | Skor | Satış valörü |" + (" Tutar | Adet |" if has_amount else "")
     L += [head, "|" + "---|" * (head.count("|") - 1)]
     for p in r["pozisyonlar"]:
         name = p["ad"] if len(p["ad"]) <= 48 else p["ad"][:45] + "…"
-        row = f"| {ASSET_LABELS[p['dilim']].split(' (')[0]} | {p['kod']} | {name} | {_p(p['agirlik'])} | {p['skor']:.0f} |"
+        row = f"| {ASSET_LABELS[p['dilim']].split(' (')[0]} | {p['kod']} | {name} | {_p(p['agirlik'])} | {p['skor']:.0f} | {valor(p)} |"
         if has_amount:
             row += f" {_tl(p.get('tutar'))} | {p.get('adet', '') if p['tur'] == 'hisse' else ''} |"
         L.append(row)
@@ -125,10 +130,10 @@ def render(r: dict[str, Any]) -> str:
         L += ["", "Fon elenme nedenleri: " + ", ".join(f"{k} ({v})" for k, v in ef.items())]
 
     L += ["", "## Bilinen sınırlar", "",
-          "- Büyüme oranları nominaldir (enflasyon muhasebesi nedeniyle); yalnızca hisseleri birbirine göre sıralamak için kullanılır.",
+          "- Büyüme oranları reeldir: enflasyon muhasebesi uygulamayan şirketlerin (bankalar, yabancı para esaslı şirketler) rakamları TÜFE'yle düzeltilir; bu ayrım veriden yaklaşık yapılır.",
           *([] if r.get("konjonktur") else ["- Konjonktür analizi verilmedi: taktik kaydırma yok, konjonktür uyumu faktörü herkes için nötr."]),
-          "- Fon yönetim ücretleri henüz hesaba katılmıyor.",
+          "- Fon yönetim ücreti fon fiyatına zaten yansımıştır. Stopaj, bireysel yatırımcı ve bugün alınan pay için config/rules.yaml > fund_tax oranlarıyla hesaplanır; alımdan önce güncel oranı kontrol et.",
           ]
     if r["profil"]["faizsiz"]:
-        L.append("- Faizsiz filtre yaklaşıktır: hisselerde sektör bazlı dışlama yapılır, BIST Katılım endeksi üyeliği kontrol edilmez.")
+        L.append("- Faizsiz tercihte hisseler BIST Katılım Tüm endeksi üyeliğine, fonlar unvandaki \"KATILIM\" ibaresine göre seçilir.")
     return "\n".join(L) + "\n"

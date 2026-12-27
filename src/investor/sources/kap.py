@@ -1,6 +1,7 @@
 """KAP: hisselerin işlem gördüğü pazar, VBTS tedbirleri, şirket bildirimleri ve bilanço takvimi.
 
 - Pazarlar sayfası, sayfaya gömülü JSON içinde her pazarın hisse kodlarını verir.
+- Endeksler sayfası aynı biçimde her endeksin hisselerini verir (BIST Katılım Tüm: XKTUM).
 - Bildirim sorgusu Borsa İstanbul'un duyurularını listeler. Volatilite Bazlı Tedbir Sistemi (VBTS)
   duyurusunun metninden hisse kodları, tedbir türü, başlangıç ve bitiş tarihi okunur.
 - Aynı sorgu şirketlerin özel durum açıklamalarını (ODA) ve finansal raporlarını (FR) hisse koduyla verir.
@@ -69,6 +70,15 @@ def parse_markets(page: str) -> pd.DataFrame:
     return pd.DataFrame({"symbol": list(rows), "market": list(rows.values())})
 
 
+def parse_index(page: str, code: str) -> list[str]:
+    """Endeksler sayfası -> endeksteki hisse kodları."""
+    m = re.search(r'\{"code":"' + re.escape(code) + r'","content":\[(.*?)\]', page.replace('\\"', '"'), re.S)
+    symbols = sorted({c for codes in re.findall(r'"stockCode":"([^"]*)"', m[1]) for c in _codes(codes)}) if m else []
+    if not symbols:
+        raise ValueError(f"KAP Endeksler sayfasında {code} endeksinin hisseleri bulunamadı")
+    return symbols
+
+
 def parse_titles(page: str) -> dict[str, list[str]]:
     """Pazarlar sayfası -> şirket unvanı: hisse kodları (beklenen bildirim sorgusu kod vermiyor)."""
     out: dict[str, set[str]] = {}
@@ -107,6 +117,9 @@ class KapClient:
 
     def fetch_markets(self) -> pd.DataFrame:
         return parse_markets(self.http.get(f"{BASE}/Pazarlar").text)
+
+    def fetch_index(self, code: str) -> pd.DataFrame:
+        return pd.DataFrame({"index_code": code, "symbol": parse_index(self.http.get(f"{BASE}/Endeksler").text, code)})
 
     def _query(self, start: dt.date, end: dt.date, members: list[str], disclosure_class: str = "") -> list[dict]:
         body = {

@@ -3,6 +3,8 @@
 - Temel Değerler sayfası tek istekte tüm hisseler için sektör, piyasa değeri, halka açıklık
   ve F/K, FD/FAVÖK, FD/Satışlar, PD/DD verir (HTML tabloları, Türkçe sayı biçimi).
 - MaliTablo ucu tek istekte bir hissenin 4 dönemlik bilanço ve gelir tablosunu verir.
+- HisseTekil ucu bölünme, sermaye artırımı ve temettüye göre düzeltilmiş günlük kapanışı verir. Yavaştır
+  (hisse başına 4-12 sn); yalnızca Yahoo geçmişi bozuk olan hisseler için kullanılır.
 Resmî bir API değildir; alan adları canlı yanıtlardan doğrulandı (2026-12-22).
 """
 from __future__ import annotations
@@ -20,6 +22,8 @@ log = logging.getLogger(__name__)
 
 FUNDAMENTALS_URL = "https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Temel-Degerler-Ve-Oranlar.aspx"
 MALITABLO_URL = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/MaliTablo"
+
+HISSETEKIL_URL = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil"
 
 UNIVERSE_COLS = {
     "Kod": "symbol",
@@ -115,12 +119,24 @@ def parse_malitablo(payload: dict, symbol: str, periods: list[tuple[int, int]], 
     return pd.DataFrame(rows, columns=["symbol", "period", "item_code", "item_name", "value", "financial_group"])
 
 
+def parse_adjusted(payload: dict) -> pd.DataFrame:
+    """HisseTekil yanıtı -> date, adj_close."""
+    rows = [{"date": dt.datetime.strptime(v["HGDG_TARIH"], "%d-%m-%Y").date(), "adj_close": plain_float(v["HGDG_KAPANIS"])}
+            for v in payload.get("value") or []]
+    df = pd.DataFrame(rows, columns=["date", "adj_close"])
+    return df[df["adj_close"] > 0].drop_duplicates("date").sort_values("date").reset_index(drop=True)
+
+
 class IsYatirimClient:
     def __init__(self, http: Http | None = None, pause: float = 0.5):
         self.http = http or Http(headers={"X-Requested-With": "XMLHttpRequest"}, pause=pause)
 
     def fetch_fundamentals(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         return parse_fundamentals(self.http.get(FUNDAMENTALS_URL).text)
+
+    def fetch_adjusted_prices(self, symbol: str, start: dt.date, end: dt.date) -> pd.DataFrame:
+        params = {"hisse": symbol, "startdate": f"{start:%d-%m-%Y}", "enddate": f"{end:%d-%m-%Y}"}
+        return parse_adjusted(self.http.get(HISSETEKIL_URL, params=params).json())
 
     def fetch_financials(self, symbol: str, periods: list[tuple[int, int]], group: str = "XI_29") -> pd.DataFrame:
         """En fazla 4 dönemi tek istekte çeker; daha fazlası için 4'erli gruplar halinde çağırır."""

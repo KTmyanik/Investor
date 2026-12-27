@@ -96,8 +96,8 @@ stock_filters:
   # brut_takas, emir_paketi, tek_fiyat. Süresi biten tedbir kendiliğinden düşer.
   exclude_measures: [brut_takas, emir_paketi, tek_fiyat]
   measures_max_age_days: 3           # pazar ve tedbir verisi bundan eskiyse raporda uyar
-# Faizsiz tercihte dışlanan sektörler. YAKLAŞIK bir filtredir; asıl ölçüt BIST Katılım
-# endeksi üyeliğidir ve elimizde bu liste yok.
+# Faizsiz tercihte ölçüt BIST Katılım Tüm (XKTUM) endeksi üyeliğidir; liste KAP'tan alınır.
+# Aşağıdaki sektör listesi yalnızca üyelik verisi hiç alınmamışsa kullanılan yaklaşık yedektir.
 faizsiz_exclude_sectors: [Bankacılık, Sigorta, Fin.Kiralama ve Faktoring, Aracı Kurumlar]
 
 # Hisse diliminin ne kadarı doğrudan hisseyle, ne kadarı hisse fonu/ETF ile karşılansın
@@ -124,6 +124,7 @@ strategies:
 # --- 4. Fon seçimi ---------------------------------------------------------------------
 fund_filters:
   exclude_serbest: true              # nitelikli yatırımcıya yönelik serbest fonlar
+  exclude_closed: true               # TEFAS'ta işlem görmeyen ya da alıma kapalı fonlar (durumu bilinmeyen elenmez)
   min_aum_try: 500000000
   min_investors: 1000                # BYF'lerde yatırımcı sayısı yayımlanmıyor, onlara uygulanmaz
   min_history_days: 365
@@ -132,6 +133,13 @@ fund_filters:
   # Pazar yalnızca Türkiye: TEFAS portföy dağılımına göre yurt dışı varlık payı bu sınırı aşan fonlar elenir
   max_foreign_share: 25
   foreign_asset_codes: [YHS, YBYF, YBOSB, YBKB]   # yabancı hisse, yabancı BYF, yabancı borçlanma araçları
+
+# Bireysel yatırımcının fon kazancından satışta kesilen stopaj (yüzde). Bugün alınan paylar için; oran Cumhurbaşkanı
+# kararıyla değişebilir. Son kontrol 2026-12-27 (ikincil kaynaklar). Fon puanı stopaj sonrası getiriyle hesaplanır.
+fund_tax:
+  oran: 17.5
+  muaf_unvan: HİSSE SENEDİ YOĞUN     # unvanında bu ibare olan fonlara muaf_oran uygulanır
+  muaf_oran: 0
 
 fund_scoring:                        # yüzdelik sıralama ağırlıkları
   getiri_1y: 30

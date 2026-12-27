@@ -42,6 +42,13 @@ def tidy(raw: pd.DataFrame, symbols: list[str]) -> pd.DataFrame:
     return long[COLUMNS].reset_index(drop=True)
 
 
+def find_jumps(px: pd.DataFrame, limit: float) -> pd.DataFrame:
+    """Düzeltilmiş kapanışı bir işlem gününde `limit`ten fazla oynayan satırlar: symbol, date."""
+    px = px.sort_values(["symbol", "date"])
+    move = px.groupby("symbol")["adj_close"].pct_change(fill_method=None).abs()
+    return px.loc[move > limit, ["symbol", "date"]].reset_index(drop=True)
+
+
 def fetch_history(symbols: list[str], start: dt.date, end: dt.date | None = None) -> pd.DataFrame:
     if not symbols:
         return pd.DataFrame(columns=COLUMNS)

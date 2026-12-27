@@ -1,6 +1,6 @@
 # Investor — Gereksinimler ve Kriterler
 
-> Durum: **v3** (2026-12-23), uygulanan değerlerle eşitlendi. ✅ kullanıcının verdiği karar · ☑ varsayılan değerle uygulandı, ayrıca onaylanmadı · ⬜ uygulanmadı, açık iş.
+> Durum: **v4** (2026-12-27), uygulanan değerlerle eşitlendi. ✅ kullanıcının verdiği karar · ☑ varsayılan değerle uygulandı, ayrıca onaylanmadı · ⬜ uygulanmadı, açık iş.
 > Eşiklerin ve ağırlıkların asıl kaynağı `config/rules.yaml` dosyasıdır; belgeyle çelişirse o dosya geçerlidir.
 > Kullanım: yalnızca kişisel kullanım, karar destek aracı. Nihai yatırım kararı kullanıcıya aittir; uygulama çıktısı yatırım tavsiyesi değildir.
 
@@ -48,7 +48,7 @@
 | Hedef | Sermayeyi koruma (reel) / dengeli büyüme / agresif büyüme / düzenli gelir | ☑ `hedef` |
 | Getiri ölçütü | TÜFE + x% (reel) mi, USD bazlı mı, BIST100'ü geçmek mi? | ☑ Üç seçenek de var. Dağılımı yalnızca USD değiştirir: TL sabitten dövize 10 puan |
 | Likidite ihtiyacı | Portföyün ne kadarına kısa sürede ihtiyaç olabilir? | ☑ `likidite`; asgari para piyasası payı %5 / %10 / %20; yüksek ihtiyaçta en fazla sınıf 3 |
-| Faizsiz tercih | Evet ise: mevduat, faizli fon ve tahvil yerine katılma hesabı, kira sertifikası ve katılım endeksi | ☑ Yaklaşık: banka, sigorta, leasing ve aracı kurumlar dışlanır, katılım fonları kullanılır. BIST Katılım üyeliğine bakılmaz |
+| Faizsiz tercih | Evet ise: mevduat, faizli fon ve tahvil yerine katılma hesabı, kira sertifikası ve katılım endeksi | ☑ Hisseler BIST Katılım Tüm (XKTUM) endeksi üyeliğine göre seçilir, katılım fonları kullanılır (2026-12-27). Üyelik listesi hiç alınmamışsa sektör bazlı yaklaşık filtre devreye girer |
 | Düzenli katkı | Aylık ekleme var mı? Var ise kademeli alım planı | ⬜ Uygulanmadı |
 | Portföy büyüklüğü aralığı | Lot ve minimum tutarlar, çeşitlendirme derinliği için | ☑ Aralık yerine isteğe bağlı TL tutarı; lot hesabında kullanılır, hisse sayısını etkilemez |
 | Hariç tutulanlar | Sektör veya şirket bazlı istisnalar | ☑ Sektör ve hisse bazında |
@@ -101,15 +101,19 @@ Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geç
 
 | Faktör | Uygulanan ölçütler ☑ | Uygulanmayan ⬜ |
 |---|---|---|
-| Değerleme | F/K, PD/DD, FD/FAVÖK; sektör medyanına göre | Kendi geçmişine göre karşılaştırma |
-| Kârlılık | Özsermaye kârlılığı, FAVÖK marjı | Reel özsermaye kârlılığı, marj trendi |
+| Değerleme | F/K, PD/DD, FD/FAVÖK; sektör medyanına göre. PD/DD'nin kendi son 2 yıldaki ara dönem medyanına oranı | – |
+| Kârlılık | Özsermaye kârlılığı, FAVÖK marjı, marj trendi (yılbaşından bugüne, geçen yılın aynı dönemine göre) | Reel özsermaye kârlılığı |
 | Bilanço sağlamlığı | Net borç / FAVÖK, net döviz pozisyonu / özsermaye, cari oran; finansallarda özkaynak / aktif | – |
-| Büyüme | Satış ve kâr büyümesi (nominal, yalnızca sıralama için) | Reel büyüme |
+| Büyüme | Reel satış ve kâr büyümesi | – |
 | Momentum | 6 aylık getiri ve son ay hariç 12 aylık getiri | 3 aylık getiri |
-| Temettü | Temettü verimi | Temettü sürekliliği |
+| Temettü | Temettü verimi, temettü sürekliliği (son 5 yılın kaçında ödendi; en az 3 yıllık veri gerekir) | – |
 | Konjonktür uyumu | Konjonktür analizindeki sektör görüşü; analiz yoksa nötr | – |
 
-> Not: 2023'ten itibaren finansal tablolar enflasyon muhasebesine (TMS 29) göre hazırlanıyor. Tarihsel karşılaştırmalarda bu kırılma dikkate alınmalı, nominal büyüme rakamları yanıltıcı olabilir.
+✅ Yeni ölçütler (geçmişine göre PD/DD, marj trendi, reel büyüme, temettü sürekliliği) mevcut faktörlerin ortalamasına girer; strateji ağırlıkları değişmedi (2026-12-27).
+
+✅ Fiyat geçmişinde günlük sınırı aşan ve İş Yatırım serisiyle de düzelmeyen sıçrama olan hisse elenmez; momentum puanı nötr (50) sayılır ve önerilirse raporda uyarı olur (2026-12-27).
+
+> Not: 2023'ten itibaren şirketlerin çoğu enflasyon muhasebesi (TMS 29) uyguluyor ve İş Yatırım geçmiş dönemi son raporun parasıyla veriyor; bu şirketlerde büyüme zaten reeldir. Bankalar ve yabancı para esaslı şirketler (THYAO, EREGL vb.) nominal rapor verir; büyümeleri TÜFE'yle reele çevrilir. Ayrım, dönem başı nakdin yeniden yazılıp yazılmadığına bakılarak veriden yapılır ve yaklaşıktır.
 
 ### 3.D Fon ve ETF kriterleri (TEFAS, BIST'te işlem gören fonlar)
 
@@ -117,8 +121,10 @@ Ağırlıklar yukarıdaki strateji tablosundan gelir. Her ölçüt, elemeyi geç
 - ☑ Fon büyüklüğü en az 500 milyon TL, yatırımcı sayısı en az 1.000 (BYF'lere yatırımcı sınırı uygulanmaz), geçmiş en az 365 gün
 - ☑ 1 yıllık getiri (ağırlık 30). ⬜ 3 ve 5 yıllık getiri, enflasyona ve kıyas ölçütüne göre getiri; fon geçmişi Kasım 2025'ten başlıyor
 - ☑ 1 yıllık Sharpe (30) ve en büyük düşüş (20). ⬜ Sortino
-- ⬜ Toplam gider oranı ve yönetim ücreti
-- ⬜ Valör ve likidite (T+1, T+2 …), stopaj ve vergi durumu
+- ☑ Yönetim ücreti fon fiyatına günlük yansıdığı için getiride zaten vardır. ⬜ Toplam gider oranı ayrıca gösterilmiyor
+- ✅ Fonlar stopaj sonrası getiriyle puanlanır: bireysel yatırımcı için %17,5, hisse senedi yoğun fonlarda %0 (`fund_tax`, 2026-12-27)
+- ✅ TEFAS'ta işlem görmeyen ya da alıma kapalı fonlar hariç (`exclude_closed`, 2026-12-27)
+- ✅ Alış ve satış valörü yalnızca gösterilir, fon seçimini etkilemez (2026-12-27)
 - ☑ Getiri tutarlılığı: 3 ve 6 aylık getiri sıralamalarının ortalaması (20). ⬜ Yönetici istikrarı
 
 ### 3.E Sabit getiri ve diğer ürünler
@@ -229,6 +235,9 @@ Streamlit uygulaması                       Claude Code (abonelik)
 - Yakın İzleme Pazarı ile brüt takas ve daha ağır tedbirli paylar elenir (3.C, 2026-12-23)
 - Bilanço dönemi ve KAP bildirimleri izlenir (3.F, 2026-12-23)
 - Düzenli katkı ve kademeli alım planı şimdilik yapılmayacak (3.A, 2026-12-23)
+- Faizsiz tercih BIST Katılım Tüm üyeliğine bağlandı (3.A, 2026-12-27)
+- Ek hisse ölçütleri mevcut faktörlere katıldı; açıklanamayan fiyat sıçramasında momentum nötr (3.C, 2026-12-27)
+- Fonlar stopaj sonrası getiriyle puanlanır, valör yalnızca gösterilir (3.D, 2026-12-27)
 
 **Varsayılanla çalışan, istenirse değiştirilecek değerler** (`config/rules.yaml`):
 1. Model portföy oranları (3.B) ve taktik bant (±10 puan)
@@ -238,5 +247,5 @@ Streamlit uygulaması                       Claude Code (abonelik)
 
 **Uygulanmamış işler:**
 1. Düzenli katkı sorusu ve kademeli alım planı (3.A); ertelendi
-2. Ek hisse ölçütleri: geçmiş değerleme, marj trendi, reel büyüme, temettü sürekliliği (3.C)
-3. Fon ücretleri, valör ve vergi (3.D)
+2. Reel özsermaye kârlılığı ve 3 aylık getiri ölçütleri (3.C)
+3. Fonların toplam gider oranı, Sortino ve 3–5 yıllık getirisi (3.D)

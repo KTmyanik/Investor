@@ -22,12 +22,12 @@ FACTOR_LABELS = {
 }
 # faktör -> [(ölçüt, yüksek değer iyi mi)]
 FACTOR_METRICS: dict[str, list[tuple[str, bool]]] = {
-    "degerleme": [("pe_rel", False), ("pb_rel", False), ("ev_ebitda_rel", False)],
-    "karlilik": [("roe", True), ("ebitda_margin", True)],
+    "degerleme": [("pe_rel", False), ("pb_rel", False), ("ev_ebitda_rel", False), ("pb_own", False)],
+    "karlilik": [("roe", True), ("ebitda_margin", True), ("margin_trend", True)],
     "bilanco": [("nd_ebitda", False), ("current_ratio", True), ("fx_pos_equity", True), ("equity_assets", True)],
     "buyume": [("rev_growth", True), ("ni_growth", True)],
     "momentum": [("ret_12_1", True), ("ret_6m", True)],
-    "temettu": [("div_yield", True)],
+    "temettu": [("div_yield", True), ("div_continuity", True)],
     "konjonktur": [("sector_view", True)],
 }
 NEUTRAL = 50.0
@@ -44,10 +44,13 @@ def screen(df: pd.DataFrame, profile: Profile, rules: dict[str, Any]) -> tuple[p
         reasons[hit] = why
 
     excluded_sectors = set(profile.haric_sektorler)
-    if profile.faizsiz:
+    members = df["katilim"] if "katilim" in df.columns else pd.Series(pd.NA, index=df.index)
+    if profile.faizsiz and members.isna().all():  # üyelik listesi hiç alınmamış: yaklaşık sektör filtresi
         excluded_sectors |= set(rules.get("faizsiz_exclude_sectors", []))
     drop(df["symbol"].isin(profile.haric_hisseler), "Profilde hariç tutuldu")
     drop(df["sector"].isin(excluded_sectors), "Sektör hariç tutuldu")
+    if profile.faizsiz and not members.isna().all():
+        drop(~members.fillna(False).astype(bool), "BIST Katılım endeksinde değil")
     drop(df["market_cap_mn_try"] < f["min_market_cap_mn_try"], "Piyasa değeri düşük")
     drop(df["free_float_pct"] < f["min_free_float_pct"], "Halka açıklık düşük")
     drop(df["history_days"].isna() | (df["history_days"] < f["min_price_history_days"]), "Fiyat geçmişi kısa")
@@ -113,6 +116,10 @@ def score(df: pd.DataFrame, weights: dict[str, float]) -> pd.DataFrame:
     return df.sort_values("skor", ascending=False).reset_index(drop=True)
 
 
+def _has(x: Any) -> bool:
+    return x is not None and not pd.isna(x)
+
+
 def _fmt(x: float | None, pct: bool = False) -> str:
     if x is None or (isinstance(x, float) and np.isnan(x)):
         return "–"
@@ -127,16 +134,22 @@ def reasons(row: pd.Series, weights: dict[str, float], top: int = 3) -> list[str
         if c <= 0:
             break
         detail = {
-            "degerleme": f"F/K {_fmt(row.get('pe'))}, PD/DD {_fmt(row.get('pb'))}, FD/FAVÖK {_fmt(row.get('ev_ebitda'))}",
+            "degerleme": f"F/K {_fmt(row.get('pe'))}, PD/DD {_fmt(row.get('pb'))}, FD/FAVÖK {_fmt(row.get('ev_ebitda'))}"
+                          + (f", PD/DD kendi son 2 yıl medyanının {row['pb_own']:.2f} katı".replace(".", ",")
+                             if _has(row.get("pb_own")) else ""),
             "karlilik": (f"özsermaye kârlılığı {_fmt(row.get('roe'), True)}"
-                         + (f", FAVÖK marjı {_fmt(row.get('ebitda_margin'), True)}" if row.get("financial_group") != "UFRS" else "")),
+                         + (f", FAVÖK marjı {_fmt(row.get('ebitda_margin'), True)}" if row.get("financial_group") != "UFRS" else "")
+                         + (f", marj geçen yıla göre {row['margin_trend'] * 100:+.1f} puan".replace(".", ",")
+                            if _has(row.get("margin_trend")) else "")),
             "bilanco": (f"özkaynak/aktif {_fmt(row.get('equity_assets'), True)} (finansal şirketler arasında)"
                         if row.get("financial_group") == "UFRS" else
                         f"net borç/FAVÖK {_fmt(row.get('nd_ebitda'))}, cari oran {_fmt(row.get('current_ratio'))}"),
-            "buyume": f"satış büyümesi {_fmt(row.get('rev_growth'), True)}, kâr büyümesi {_fmt(row.get('ni_growth'), True)} (nominal)",
+            "buyume": f"satış büyümesi {_fmt(row.get('rev_growth'), True)}, kâr büyümesi {_fmt(row.get('ni_growth'), True)} (reel)",
             "momentum": f"12-1 ay getiri {_fmt(row.get('ret_12_1'), True)}, 6 ay {_fmt(row.get('ret_6m'), True)}",
             "temettu": f"temettü verimi {_fmt(row.get('div_yield'), True)}"
-                       + (" — olağan dışı yüksek, tek seferlik olabilir" if (row.get("div_yield") or 0) > 0.15 else ""),
+                       + (" — olağan dışı yüksek, tek seferlik olabilir" if (row.get("div_yield") or 0) > 0.15 else "")
+                       + (f", son {row['div_known_years']:.0f} yılın {row['div_paid_years']:.0f} tanesinde ödeme"
+                          if _has(row.get("div_paid_years")) else ""),
             "konjonktur": "sektör görünümü olumlu",
         }[f]
         out.append(f"{FACTOR_LABELS[f]} güçlü ({row[f'F_{f}']:.0f}/100): {detail}")

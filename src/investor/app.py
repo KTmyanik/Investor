@@ -23,7 +23,7 @@ from investor import store
 from investor.config import ROOT
 from investor.engine import data as D
 from investor.engine.profile import Profile
-from investor.engine.report import render
+from investor.engine.report import render, valor
 from investor.engine.rules import ASSET_CLASSES, ASSET_LABELS, FACTORS, load_rules
 from investor.engine.run import RUNS_DIR, load_analysis, recommend, save
 from investor.izleme import bildirim as B
@@ -209,7 +209,8 @@ def page_oneri() -> None:
         tutar = c2.number_input("Yatırım tutarı (TL)", min_value=0.0, step=10000.0,
                                 value=float(prev.get("tutar") or 0), help="0 bırakırsan yalnızca ağırlıklar verilir")
         faizsiz = c3.toggle("Faizsiz ürün tercihi", value=bool(prev.get("faizsiz", False)),
-                            help="Mevduat, tahvil ve banka/sigorta hisseleri yerine katılım ürünleri")
+                            help="Mevduat, tahvil ve banka/sigorta hisseleri yerine katılım ürünleri; "
+                                 "hisseler yalnızca BIST Katılım Tüm endeksinden seçilir")
 
         st.subheader("2. Strateji")
         strategies = rules["strategies"]
@@ -324,7 +325,7 @@ def show_result(r: dict[str, Any], run_dir: str | None) -> None:
         rows.append({
             "Dilim": SHORT_LABELS[p["dilim"]], "Tür": {"hisse": "Hisse", "fon": "Fon", "byf": "BYF"}[p["tur"]],
             "Kod": p["kod"], "Ad": p["ad"], "Ağırlık %": p.get("gercek_agirlik", p["agirlik"]),
-            "Tutar": tl(p.get("tutar")), "Adet": "" if p.get("adet") is None else f"{p['adet']:,}".replace(",", "."),
+            "Valör": valor(p), "Tutar": tl(p.get("tutar")), "Adet": "" if p.get("adet") is None else f"{p['adet']:,}".replace(",", "."),
             "Skor": "" if p.get("skor") is None else f"{p['skor']:.0f}",
         })
     pos = pd.DataFrame(rows)
@@ -334,11 +335,12 @@ def show_result(r: dict[str, Any], run_dir: str | None) -> None:
         "Dilim": st.column_config.TextColumn(width="small"),
         "Tür": st.column_config.TextColumn(width=40),
         "Kod": st.column_config.TextColumn(width=60),
-        "Ad": st.column_config.TextColumn(width="medium"),
-        "Ağırlık %": st.column_config.NumberColumn(format="%.1f", width="small"),
-        "Tutar": st.column_config.TextColumn(width="small"),
+        "Ad": st.column_config.TextColumn(width=150),
+        "Ağırlık %": st.column_config.NumberColumn(format="%.1f", width=70),
+        "Tutar": st.column_config.TextColumn(width=80),
         "Adet": st.column_config.TextColumn(width=60),
         "Skor": st.column_config.TextColumn(width=45),
+        "Valör": st.column_config.TextColumn(width=50, help="Satış bedelinin hesaba geçme süresi (iş günü)"),
     })
 
     st.subheader("Gerekçeler")

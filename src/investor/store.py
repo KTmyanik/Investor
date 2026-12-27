@@ -51,6 +51,35 @@ CREATE TABLE IF NOT EXISTS fund_allocation (
     PRIMARY KEY (date, code, asset)
 );
 
+CREATE TABLE IF NOT EXISTS fund_info (
+    code            VARCHAR PRIMARY KEY,
+    buy_days        DOUBLE,    -- alış valörü (iş günü)
+    sell_days       DOUBLE,    -- satış valörü: paranın hesaba geçmesi (iş günü)
+    last_order_time VARCHAR,
+    tefas_status    VARCHAR,
+    updated_at      TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS stock_indices (
+    index_code VARCHAR,        -- XKTUM: BIST Katılım Tüm
+    symbol     VARCHAR,
+    updated_at TIMESTAMP,
+    PRIMARY KEY (index_code, symbol)
+);
+
+CREATE TABLE IF NOT EXISTS price_repairs (
+    symbol    VARCHAR PRIMARY KEY,   -- Yahoo sembolü
+    jump_date DATE,                  -- düzeltmeden sonra kalan son sıçrama; NULL: hepsi düzeldi
+    tried_at  TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS financial_misses (
+    symbol   VARCHAR,
+    period   VARCHAR,
+    tried_at TIMESTAMP,        -- kaynakta bulunmayan eski yıllık tablo; her güncellemede yeniden istenmesin
+    PRIMARY KEY (symbol, period)
+);
+
 CREATE TABLE IF NOT EXISTS stocks (
     symbol            VARCHAR PRIMARY KEY,
     name              VARCHAR,
@@ -142,6 +171,10 @@ TABLE_COLUMNS = {
     "funds": ["code", "title", "fund_type", "category", "is_katilim", "is_serbest", "updated_at"],
     "fund_prices": ["date", "code", "price", "shares", "investors", "aum"],
     "fund_allocation": ["date", "code", "asset", "weight"],
+    "fund_info": ["code", "buy_days", "sell_days", "last_order_time", "tefas_status", "updated_at"],
+    "stock_indices": ["index_code", "symbol", "updated_at"],
+    "price_repairs": ["symbol", "jump_date", "tried_at"],
+    "financial_misses": ["symbol", "period", "tried_at"],
     "stocks": ["symbol", "name", "sector", "close", "market_cap_mn_try", "market_cap_mn_usd",
                "free_float_pct", "capital_mn_try", "updated_at"],
     "stock_markets": ["symbol", "market", "updated_at"],

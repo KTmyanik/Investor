@@ -15,6 +15,16 @@ from .scoring import reasons as stock_reasons
 SLEEVE_ORDER = {a: i for i, a in enumerate(ASSET_CLASSES)}
 
 
+BIST_SETTLEMENT_DAYS = 2  # hisse ve BYF satış bedeli T+2'de geçer
+
+
+def _sell_days(row: pd.Series) -> int | None:
+    if row["fund_type"] == "BYF":
+        return BIST_SETTLEMENT_DAYS
+    v = row.get("sell_days")
+    return None if v is None or pd.isna(v) else int(v)
+
+
 @dataclass
 class Build:
     positions: list[dict] = field(default_factory=list)
@@ -75,8 +85,8 @@ def build(final_w: dict[str, float], buffer: float, profile: Profile, rules: dic
     b = Build()
     w = dict(final_w)
     pr = rules["portfolio_rules"]
-    rf = F.risk_free_rate(funds_eligible)
-    b.notes.append(f"Fon Sharpe oranı için risksiz getiri: para piyasası fonları 1 yıllık medyanı "
+    rf = F.risk_free_rate(funds_eligible, rules)
+    b.notes.append(f"Fon Sharpe oranı için risksiz getiri: para piyasası fonlarının stopaj sonrası 1 yıllık medyanı "
                    f"%{rf * 100:.1f}".replace(".", ","))
 
     # 1) Fon bulunamayan dilimleri yedek dilime aktar
@@ -113,7 +123,7 @@ def build(final_w: dict[str, float], buffer: float, profile: Profile, rules: dic
             "agirlik": float(r["agirlik"]), "fiyat": float(r["last_price"]), "skor": round(float(r["skor"]), 1),
             "gerekce": stock_reasons(r, factor_weights)
                        + ([rules["sector_notes"][r["sector"]]] if r["sector"] in rules.get("sector_notes", {}) else []),
-            "eksik_veri": r["eksik_faktorler"] or None,
+            "eksik_veri": r["eksik_faktorler"] or None, "satis_valoru": BIST_SETTLEMENT_DAYS,
         })
 
     # 3) Fon dilimleri
@@ -138,11 +148,16 @@ def build(final_w: dict[str, float], buffer: float, profile: Profile, rules: dic
             b.warnings.append(f"{ASSET_LABELS[sleeve]}: yeterli aday olmadığı için tek fon sınırı "
                               f"(%{pr['max_single_fund']}) aşıldı")
         for _, r in picked.iterrows():
+            if status := F.closed_status(r):
+                b.warnings.append(f"{r['code']}: TEFAS'taki durumu \"{status}\". Alınamayabilir ya da yalnızca kurucusundan "
+                                  "alınır; işlemden önce kontrol et.")
             b.positions.append({
                 "dilim": sleeve, "tur": "byf" if r["fund_type"] == "BYF" else "fon", "kod": r["code"],
                 "ad": r["title"], "kategori": r["category"], "agirlik": float(r["agirlik"]),
                 "fiyat": float(r["last_price"]), "skor": round(float(r["skor"]), 1),
-                "gerekce": [F.fund_reason(r)], "likidite_fonu": bool(r.get("likidite_fonu", False)),
+                "gerekce": [F.fund_reason(r), F.valor_text(r)], "satis_valoru": _sell_days(r),
+                "stopaj": float(r["stopaj"]), "net_1y": float(r["net_1y"]),
+                "likidite_fonu": bool(r.get("likidite_fonu", False)),
             })
 
     b.positions.sort(key=lambda p: (SLEEVE_ORDER[p["dilim"]], -p["agirlik"]))

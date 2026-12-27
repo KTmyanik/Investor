@@ -2,7 +2,7 @@
 
 Bu dosya, projede çalışan her Claude Code oturumunun önce okuması gereken bağlamdır. Kurulum ve komutların
 ayrıntısı [README.md](README.md), kriterler ve kararlar [docs/GEREKSINIMLER.md](docs/GEREKSINIMLER.md) içinde.
-Son güncelleme: 2026-12-23.
+Son güncelleme: 2026-12-27.
 
 ## Proje nedir
 
@@ -32,7 +32,7 @@ Kullanıcıyla Türkçe konuşulur. Kullanıcı kararları kendisi verir, seçen
 
 | Yer | Görev |
 |---|---|
-| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço), `kap` (pazar, VBTS tedbirleri, şirket bildirimleri, bilanço takvimi), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
+| `src/investor/sources/` | Veri kaynakları: `isyatirim` (hisse evreni, bilanço, düzeltilmiş fiyat), `kap` (pazar, VBTS tedbirleri, BIST Katılım üyeliği, şirket bildirimleri, bilanço takvimi), `prices` (Yahoo), `tefas`, `evds`. Her kaynak ayrı modülde; biri bozulursa yalnızca o değişir. |
 | `src/investor/update.py`, `store.py` | Veriyi çekip `data/investor.duckdb` dosyasına yazar. Yalnızca eksik günleri çeker. |
 | `src/investor/engine/` | Kural motoru: `profile` → risk sınıfı 1–7, `allocation` → dağılım ve taktik, `scoring` → hisse eleme ve faktör puanı, `funds` → fon eleme ve puanı, `portfolio` → tutar ve lot, `report` → Markdown rapor, `run` → komut satırı ve kayıt (`data/runs/<zaman>/`). |
 | `src/investor/konjonktur/` | `paket` → `data/analysis/<tarih>/paket.json`, `schema` → `analiz.json` doğrulaması. |
@@ -50,17 +50,18 @@ Kaynakların hiçbiri (EVDS dışında) belgelenmiş bir API değildir; biçim d
   Pencere kapanınca uygulama durur.
 - Kullanıcının uygulaması 8501'i tutuyorsa önizleme için `.claude/launch.json` içindeki `investor-deneme`
   ayarını kullan (port 8511). Kullanıcının çalışan uygulamasını kapatma.
-- Testler: `.venv\Scripts\python -m pytest` (115 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
+- Testler: `.venv\Scripts\python -m pytest` (143 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
 - Veri güncelleme: `.venv\Scripts\python -m investor.update` (yaklaşık 1 dakika; ilk yükleme yaklaşık 10 dakika).
 - Konjonktür analizi: kullanıcı "konjonktür analizi yap" ya da `/konjonktur` der; beceri adımları izlenir.
 
 ## Durum
 
 Planlanan altı aşamanın hepsi tamam: gereksinimler, veri katmanı, kural motoru, konjonktür modülü, web arayüzü,
-izleme. Son eklenen: Öneri sayfasında strateji seçeneklerinin üzerine gelince açılan açıklama kutuları.
+izleme. Son eklenenler (2026-12-27): bozuk fiyat geçmişinin düzeltilmesi, fonlarda stopaj ve valör, BIST Katılım
+üyeliği, ek hisse ölçütleri, arayüz testleri.
 
 - Son konjonktür analizi: **2026-12-23** (`data/analysis/2026-12-23/`). Motor 7 günden eski analiz için uyarır.
-- Son veri güncellemesi: 2026-12-23.
+- Son veri güncellemesi: 2026-12-27.
 - İlk gerçek öneriler 2026-12-22/23 tarihli. İsabet ölçümü 20 günden sonra anlamlı olur (yaklaşık 2027-01-12'den sonra).
 
 ## Bilinen sınırlar ve açık işler
@@ -70,16 +71,23 @@ izleme. Son eklenen: Öneri sayfasında strateji seçeneklerinin üzerine gelinc
 - Tedbir filtresi KAP duyuru metnini kalıpla okur. Okunamayan duyuru `kap` adımını hatalı bitirir ve sonraki
   güncellemede yeniden denenir. Veri 3 günden eskiyse rapor uyarır.
 - 7 hissenin bilançosu farklı formatta olduğu için alınamıyor (6 leasing/faktoring şirketi ve DO & CO).
-- Bazı eski Yahoo fiyat geçmişlerinde düzeltilmemiş görünen sıçramalar var (ör. CVKMD 2026-08, FENER).
-- Faizsiz filtre yaklaşık: banka, sigorta, leasing ve aracı kurumları dışlar, BIST Katılım endeksi üyeliğine bakmaz.
-- Fon yönetim ücretleri hesaba katılmıyor.
-- Büyüme oranları nominal (enflasyon muhasebesi); yalnızca hisseleri birbirine göre sıralamak için kullanılıyor.
+- Yahoo bazı bölünme ve sermaye artırımlarını yanlış işliyor. Günlük %11'i aşan hareket (`max_daily_move`) görülen
+  hissenin `adj_close` sütunu İş Yatırım'dan düzeltilir (`price_repairs`); `close` Yahoo'daki gibi kalır. İş Yatırım'da da
+  sıçrayan hissede momentum nötrdür. %11'in altında kalan hatalar yakalanmaz.
+- İş Yatırım geçmiş dönemleri yeni raporun parasıyla günceller. Bu yüzden yeni çeyrek gelince eski dönemler de yeniden
+  çekilir. Büyüme reeldir; TMS 29 uygulamayan şirketler veriden yaklaşık ayırt edilir (`_inflation_adjusted`).
+- Stopaj oranları `rules.yaml > fund_tax` içinde elle tutulur (son kontrol 2026-12-27, ikincil kaynaklardan). Oran
+  Cumhurbaşkanı kararıyla değişebilir. Muafiyet unvandaki "HİSSE SENEDİ YOĞUN" ibaresinden anlaşılır.
+- Temettü sürekliliği konsolide nakit akışına bakar; bağlı ortaklıkların azınlık paylarına ödediği temettüyü de sayar.
+  Bankalarda nakit akışı olmadığı için temettü faktörü nötrdür.
 - Geçmişe dönük test yapılamaz: bilanço ve oranlar yalnızca bugünün değeriyle saklanıyor; fon geçmişi Kasım 2025'ten başlıyor.
 - KAP bildirimleri konu başlığına göre sınıflanır (`rules.yaml > monitoring`), metin okunmaz. "Özel Durum Açıklaması"
   konusu her şeyi kapsayabildiği için yalnızca listelenir, uyarı vermez. Bilanço takvimindeki konu kimlikleri
   `kap.py` içinde sabittir; KAP yeni bir kimlik eklerse o şirketler takvimde görünmez.
+- TEFAS'ta alıma kapalı ya da işlem görmeyen fonlar elenir (`exclude_closed`, `fund_info.tefas_status`). Durum 7 günde
+  bir yenilenir; durumu henüz sorulmamış fon elenmez.
 - Mevduat faizi elle "al" işlemi olarak girilir.
-- Arayüz için otomatik test yok; değişiklikler tarayıcıda elle denenir.
+- Arayüz testleri (`tests/test_app.py`) sayfaların çalıştığını ve içeriğini denetler; görünüm tarayıcıda elle denenir.
 - İleride değerlendirilecek fikir: Streamlit'teki bir düğmenin Claude Code'u `claude -p` ile başlatması.
   Abonelik koşullarına uygun olup olmadığı önce doğrulanmalı.
 

@@ -22,18 +22,19 @@ EVDS (TCMB makro verileri) için ücretsiz anahtar: evds3.tcmb.gov.tr'ye kaydol,
 .venv\Scripts\python -m investor.update
 ```
 
-Belirli adımlar için: `--only stocks,kap,bildirimler,prices,financials,funds,macro`.
+Belirli adımlar için: `--only stocks,kap,bildirimler,prices,financials,funds,fon_bilgi,macro`.
 İlk çalıştırma geçmişi çektiği için uzun sürer; sonrakiler yalnızca eksik günleri çeker.
 Veriler `data/investor.duckdb` dosyasında tutulur, her çalıştırmanın sonucu `fetch_log` tablosuna yazılır.
 
 | Adım | Kaynak | İçerik |
 |---|---|---|
 | stocks | İş Yatırım Temel Değerler | Tüm BIST hisseleri: sektör, piyasa değeri, halka açıklık, F/K, PD/DD, FD/FAVÖK |
-| kap | KAP | Hisselerin pazarı (Yıldız, Ana, Yakın İzleme …) ve Borsa İstanbul'un VBTS tedbirleri (brüt takas vb.) |
+| kap | KAP | Hisselerin pazarı (Yıldız, Ana, Yakın İzleme …) ve Borsa İstanbul'un VBTS tedbirleri (brüt takas vb.); BIST Katılım Tüm endeksinin hisseleri |
 | bildirimler | KAP | Şirket bildirimleri (özel durum açıklamaları, finansal raporlar) ve finansal raporların son tarihleri; Portföy sayfasındaki uyarılar için |
-| prices | Yahoo Finance | Hisse, endeks ve kur günlük fiyatları (gecikmeli) |
-| financials | İş Yatırım MaliTablo | Son 8 çeyreğin bilanço ve gelir tablosu |
+| prices | Yahoo Finance, İş Yatırım | Hisse, endeks ve kur günlük fiyatları (gecikmeli). Günlük fiyat sınırını aşan sıçrama görülen hissenin düzeltilmiş kapanışı İş Yatırım'dan alınır |
+| financials | İş Yatırım MaliTablo | Son 8 çeyreğin bilanço ve gelir tablosu; temettü sürekliliği için son 5 yılın yıllık tabloları |
 | funds | TEFAS | Yatırım fonları ve borsa yatırım fonları: fiyat, büyüklük, yatırımcı sayısı, portföy dağılımı |
+| fon_bilgi | TEFAS | Elemeyi geçen fonların alış ve satış valörü, son işlem saati ve TEFAS durumu (7 günde bir yenilenir) |
 | macro | TCMB EVDS3 | Politika faizi, AOFM, TLREF, mevduat faizi, TÜFE, beklenti anketi, rezervler, kur (anahtar gerekir; seriler `config/settings.yaml` içinde) |
 
 Ayarlar (eşikler, geçmiş uzunluğu, seriler): `config/settings.yaml`.
@@ -109,6 +110,9 @@ elemesini artık geçemeyen hisse, tek hisse/fon/sektör sınırları. İsabet �
 .venv\Scripts\python -m pytest            # çevrimdışı testler
 .venv\Scripts\python -m pytest -m live    # kaynakların hâlâ aynı biçimde yanıt verdiğini kontrol eder
 ```
+
+Arayüz testleri (`tests/test_app.py`) sayfaları tarayıcı açmadan, sentetik bir veritabanıyla çalıştırır;
+gerçek `data/` klasörüne dokunmaz. Görünüm (hizalama, sütun genişliği) yine tarayıcıda gözle denenir.
 
 Kaynakların hiçbiri resmî ve belgelenmiş bir API değildir (EVDS hariç). Bir kaynak biçim değiştirirse
 canlı testler bunu gösterir; düzeltme yalnızca `src/investor/sources/` altındaki ilgili modülde yapılır.

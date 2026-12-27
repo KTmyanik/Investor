@@ -43,8 +43,21 @@ def test_isyatirim_financials_live():
     assert not df.empty and df["value"].notna().all()
 
 
+def test_isyatirim_adjusted_prices_live():
+    # CVKMD 05.08.2026'da bedelsiz sermaye artırımı yaptı; düzeltilmiş seride sıçrama olmamalı
+    df = IsYatirimClient().fetch_adjusted_prices("CVKMD", dt.date(2026, 7, 27), dt.date(2026, 8, 14))
+    assert len(df) > 10 and df["adj_close"].pct_change().abs().max() < 0.11
+
+
+def test_tefas_fund_info_live():
+    info = TefasClient(pause=0.5).fetch_info("AAV")
+    assert info["code"] == "AAV" and info["sell_days"] >= 1
+
+
 def test_kap_live():
     client = KapClient()
+    members = set(client.fetch_index("XKTUM")["symbol"])
+    assert len(members) > 100 and "BIMAS" in members and "GARAN" not in members
     markets = client.fetch_markets().set_index("symbol")["market"]
     assert len(markets) > 500 and markets["THYAO"] == "YILDIZ PAZAR"
     items = client.list_vbts(dt.date.today() - dt.timedelta(days=45), dt.date.today())

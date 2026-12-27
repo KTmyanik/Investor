@@ -129,6 +129,9 @@ class FakeKap:
     def fetch_markets(self):
         return pd.DataFrame({"symbol": list(self.markets), "market": list(self.markets.values())})
 
+    def fetch_index(self, code):
+        return pd.DataFrame({"index_code": code, "symbol": ["AAA"]})
+
     def list_vbts(self, start, end):
         return [{"disclosure_id": i, "related": {"AAA"}} for i in (1, 2)]
 
