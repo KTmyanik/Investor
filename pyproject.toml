@@ -11,7 +11,7 @@ dependencies = [
     "PyYAML>=6.0",
     "lxml>=6.0",
     "html5lib>=1.1",
-    "streamlit>=1.60",
+    "streamlit>=1.69",
     "pydantic>=2.12",
 ]
 

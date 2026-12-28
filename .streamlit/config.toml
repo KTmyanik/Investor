@@ -1,0 +1,31 @@
+# Investor görünümü: tek, koyu tema. Grafik renkleri src/investor/gorsel.py içindekilerle aynı olmalı.
+[theme]
+base = "dark"
+primaryColor = "#2f7fe0"
+backgroundColor = "#111318"
+secondaryBackgroundColor = "#1a1d23"
+textColor = "#eceef2"
+linkColor = "#6aabf1"
+borderColor = "#2b2f38"
+greenColor = "#2fbf5b"
+redColor = "#eb6263"
+baseRadius = "10px"
+buttonRadius = "8px"
+headingFontWeights = [700, 650, 600]
+headingFontSizes = ["2rem", "1.4rem", "1.1rem"]
+metricValueFontSize = "1.6rem"
+metricValueFontWeight = 650
+dataframeHeaderBackgroundColor = "#1a1d23"
+dataframeBorderColor = "#2b2f38"
+paddingTop = "2.5rem"
+chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"]
+
+[theme.sidebar]
+backgroundColor = "#0c0e12"
+secondaryBackgroundColor = "#1a1d23"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

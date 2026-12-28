@@ -2,7 +2,7 @@
 
 Bu dosya, projede çalışan her Claude Code oturumunun önce okuması gereken bağlamdır. Kurulum ve komutların
 ayrıntısı [README.md](README.md), kriterler ve kararlar [docs/GEREKSINIMLER.md](docs/GEREKSINIMLER.md) içinde.
-Son güncelleme: 2026-12-27.
+Son güncelleme: 2026-12-28.
 
 ## Proje nedir
 
@@ -36,8 +36,9 @@ Kullanıcıyla Türkçe konuşulur. Kullanıcı kararları kendisi verir, seçen
 | `src/investor/update.py`, `store.py` | Veriyi çekip `data/investor.duckdb` dosyasına yazar. Yalnızca eksik günleri çeker. |
 | `src/investor/engine/` | Kural motoru: `profile` → risk sınıfı 1–7, `allocation` → dağılım ve taktik, `scoring` → hisse eleme ve faktör puanı, `funds` → fon eleme ve puanı, `portfolio` → tutar ve lot, `report` → Markdown rapor, `run` → komut satırı ve kayıt (`data/runs/<zaman>/`). |
 | `src/investor/konjonktur/` | `paket` → `data/analysis/<tarih>/paket.json`, `schema` → `analiz.json` doğrulaması. |
-| `src/investor/izleme/` | Portföy kaydı (`data/portfoy/islemler.csv`), değerleme, yeniden dengeleme uyarıları, KAP bildirimi ve bilanço uyarıları (`bildirim`), geçmiş önerilerin isabeti. |
-| `src/investor/app.py` | Streamlit arayüzü: Öneri, Portföy, İsabet, Konjonktür, Geçmiş, Veri sayfaları. |
+| `src/investor/izleme/` | Portföy kaydı (`data/portfoy/islemler.csv`), değerleme, yeniden dengeleme uyarıları, KAP bildirimi ve bilanço uyarıları (`bildirim`), portföyün zaman içindeki getirisi (`gecmis`), kural kontrol listesi (`kontrol`), geçmiş önerilerin isabeti (`isabet`), iki önerinin farkı (`karsilastir`). |
+| `src/investor/app.py` | Streamlit arayüzü: Genel Bakış, Öneri, Portföy, İsabet, Konjonktür, Geçmiş, Veri sayfaları. |
+| `src/investor/gorsel.py`, `.streamlit/config.toml` | Koyu tema, varlık sınıfı renkleri, Türkçe sayı biçimleri, ECharts grafik tanımları. Renkler iki dosyada aynı olmalı (`test_gorsel.py` denetler). |
 | `config/rules.yaml` | Bütün eşikler ve ağırlıklar: model portföyler, eleme filtreleri, stratejiler, fon kuralları, izleme eşikleri. |
 | `config/settings.yaml` | Veri ayarları ve EVDS seri kodları (EVDS kataloğundan doğrulandı). |
 
@@ -50,7 +51,7 @@ Kaynakların hiçbiri (EVDS dışında) belgelenmiş bir API değildir; biçim d
   Pencere kapanınca uygulama durur.
 - Kullanıcının uygulaması 8501'i tutuyorsa önizleme için `.claude/launch.json` içindeki `investor-deneme`
   ayarını kullan (port 8511). Kullanıcının çalışan uygulamasını kapatma.
-- Testler: `.venv\Scripts\python -m pytest` (143 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
+- Testler: `.venv\Scripts\python -m pytest` (159 test, çevrimdışı). Canlı kaynak testleri: `-m live`.
 - Veri güncelleme: `.venv\Scripts\python -m investor.update` (yaklaşık 1 dakika; ilk yükleme yaklaşık 10 dakika).
 - Konjonktür analizi: kullanıcı "konjonktür analizi yap" ya da `/konjonktur` der; beceri adımları izlenir.
 
@@ -87,6 +88,11 @@ izleme. Son eklenenler (2026-12-27): bozuk fiyat geçmişinin düzeltilmesi, fon
 - TEFAS'ta alıma kapalı ya da işlem görmeyen fonlar elenir (`exclude_closed`, `fund_info.tefas_status`). Durum 7 günde
   bir yenilenir; durumu henüz sorulmamış fon elenmez.
 - Mevduat faizi elle "al" işlemi olarak girilir.
+- Görsel yenilemenin dört aşaması 2026-12-28'de bitti. Grafikler `st.tabs` içindeki ilk sekme dışında kullanılmaz: gizli
+  sekmede çizilen çubuklar görünmüyor; onun yerine `st.segmented_control` ile yalnızca seçilen görünüm çizilir.
+- Öneri formu adımlıdır: ekranda olmayan adımın bileşenleri silinir, cevaplar `taslak` içinde tutulur (`collect`).
+- Portföy getirisi zaman ağırlıklıdır (`izleme/gecmis.py`) ve temettü düzeltmesiz fiyat kullanır; temettü ayrıca eklenmez.
+- Kontrol listesi uyarılardan türetilir: yeni bir uyarı eklenince `kural` kimliği verilmeli (`izleme/kontrol.py`).
 - Arayüz testleri (`tests/test_app.py`) sayfaların çalıştığını ve içeriğini denetler; görünüm tarayıcıda elle denenir.
 - İleride değerlendirilecek fikir: Streamlit'teki bir düğmenin Claude Code'u `claude -p` ile başlatması.
   Abonelik koşullarına uygun olup olmadığı önce doğrulanmalı.

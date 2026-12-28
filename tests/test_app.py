@@ -119,8 +119,10 @@ def texts(elements) -> str:
 def recommend(at: AppTest, amount: float = 100_000) -> AppTest:
     at.radio(key="q_vade").set_value("gt5")
     at.radio(key="q_max_kayip").set_value("p30")
-    at.number_input[0].set_value(amount)
-    at.button[0].click().run()
+    at.number_input(key="f_tutar").set_value(amount)
+    at.button(key="devam").click().run()
+    at.button(key="devam").click().run()
+    at.button(key="uret").click().run()
     assert not at.exception, at.exception
     return at
 
@@ -134,11 +136,11 @@ def saved_run(root: Path) -> dict:
 def test_navigation_opens_default_page(root):
     at = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not at.exception
-    assert at.title[0].value == "Portföy önerisi"
+    assert at.title[0].value == "Genel bakış"
 
 
 @pytest.mark.parametrize("name,title", [
-    ("page_oneri", "Portföy önerisi"), ("page_portfoy", "Portföy takibi"), ("page_isabet", "Önerilerin isabeti"),
+    ("page_genel", "Genel bakış"), ("page_oneri", "Portföy önerisi"), ("page_portfoy", "Portföy takibi"), ("page_isabet", "Önerilerin isabeti"),
     ("page_konjonktur", "Konjonktür analizi"), ("page_gecmis", "Geçmiş öneriler"), ("page_veri", "Veri durumu"),
 ])
 def test_pages_open_without_history(root, name, title):
@@ -148,12 +150,15 @@ def test_pages_open_without_history(root, name, title):
 
 def test_recommendation_flow(root):
     at = recommend(page("page_oneri"))
-    assert "Sonuç" in texts(at.header)
+    assert [m.label for m in at.metric] == ["Risk sınıfı", "Tutar", "Strateji", "Uyarı"]
+    assert at.metric[1].value == "100.000 TL"
+    assert not at.radio  # sonuç çıkınca form kapanır
     run = saved_run(root)
     assert sum(p["agirlik"] for p in run["pozisyonlar"]) == pytest.approx(100)
     assert (root / "data" / "son_profil.yaml").exists()  # cevaplar sonraki çalışmada varsayılan gelir
 
-    table = next(d.value for d in at.dataframe if "Valör" in d.value.columns).set_index("Kod")
+    table = pd.concat(d.value for d in at.dataframe if "Valör" in d.value.columns).set_index("Kod")
+    assert len(table) == len(run["pozisyonlar"])
     assert table.loc["PPA", "Valör"] == "T+0" and table.loc["ALF", "Valör"] == "–"
     assert set(table.loc[table["Tür"] == "Hisse", "Valör"]) == {"T+2"}
     reasons = texts(at.markdown)
@@ -161,9 +166,48 @@ def test_recommendation_flow(root):
     assert "yatırım tavsiyesi değildir" in texts(at.caption)
 
 
+def test_answers_survive_step_changes(root):
+    at = page("page_oneri")
+    at.radio(key="q_vade").set_value("gt5")
+    at.number_input(key="f_tutar").set_value(50_000)
+    at.button(key="devam").click().run()
+    at.segmented_control(key="f_strateji").set_value("temettu").run()
+    at.button(key="devam").click().run()
+    at.text_input(key="f_hisse").set_value("s01").run()
+    summary = texts(at.markdown)
+    assert "50.000 TL" in summary and "Strateji: **Temettü" in summary
+    at.button(key="geri").click().run()
+    assert at.segmented_control(key="f_strateji").value == "temettu"
+    at.button(key="geri").click().run()
+    assert at.radio(key="q_vade").value == "gt5" and at.number_input(key="f_tutar").value == 50_000
+    at.radio(key="q_vade").set_value("lt1").run()  # aynı soruyu art arda değiştirmek
+    at.radio(key="q_vade").set_value("gt5").run()
+    assert at.radio(key="q_vade").value == "gt5"
+
+
+def test_position_detail_panel(root):
+    at = recommend(page("page_oneri"))
+    stock = next(p for p in saved_run(root)["pozisyonlar"] if p["tur"] == "hisse")
+    for code in (stock["kod"], "PPA"):
+        at.session_state["detay"] = code
+        at.run()
+        assert not at.exception, at.exception
+        assert "Neden seçildi" in texts(at.markdown) and "Dönem getirisi" in texts(at.markdown)
+    at.run()
+    assert "Neden seçildi" not in texts(at.markdown)  # kapatılınca kendiliğinden açılmaz
+
+
+def test_edit_answers_returns_to_form(root):
+    at = recommend(page("page_oneri"))
+    at.button(key="degistir").click().run()
+    assert at.radio(key="q_vade").value == "gt5"
+    at.button(key="sonuca_don").click().run()
+    assert at.metric and not at.radio
+
+
 def test_faizsiz_uses_index_membership(root):
     at = page("page_oneri")
-    at.toggle[0].set_value(True)
+    at.toggle(key="f_faizsiz").set_value(True)
     recommend(at)
     run = saved_run(root)
     picked = [p["kod"] for p in run["pozisyonlar"] if p["tur"] == "hisse"]
@@ -179,10 +223,59 @@ def test_apply_recommendation_to_portfolio(root):
     tx = pd.read_csv(root / "data" / "portfoy" / "islemler.csv")
     assert len(tx) == len(saved_run(root)["pozisyonlar"])
     assert at.metric[0].label == "Portföy değeri" and at.metric[0].value == "100.000 TL"
+    assert [t.label for t in at.tabs][0] == "Özet" and "Kontrol listesi" in at.tabs[1].label
+    assert "kuraldan" in texts(at.markdown) and "Tek hissenin portföydeki payı en çok %10" in texts(at.markdown)
 
-    page("page_isabet")
+    home = page("page_genel")
+    values = {m.label: m.value for m in home.metric}
+    assert values["Değer"] == "100.000 TL" and "BIST 100" in values
+    assert "Veri tazeliği" in texts(home.subheader)
+
+    accuracy = page("page_isabet")
+    assert [m.label for m in accuracy.metric][:3] == ["Öneri", "Pasif kıyas", "Seçim katkısı"]
     history = page("page_gecmis")
     assert "# Portföy önerisi" in texts(history.markdown)
+
+
+def test_compare_and_reopen_saved_runs(root):
+    recommend(page("page_oneri"))
+    first = saved_run(root)
+    folder = next((root / "data" / "runs").iterdir())
+    older = folder.with_name("20260101-100000")
+    older.mkdir()
+    gone = first["pozisyonlar"][-1] | {"kod": "ESKI", "ad": "Eski ürün"}
+    (older / "oneri.json").write_text(json.dumps(first | {"pozisyonlar": first["pozisyonlar"][:-1] + [gone]}), encoding="utf-8")
+    (older / "rapor.md").write_text("# Portföy önerisi", encoding="utf-8")
+    at = page("page_gecmis")
+    at.session_state["gecmis_gorunum"] = "Karşılaştır"
+    at.run()
+    assert not at.exception, at.exception
+    assert {m.label: m.value for m in at.metric}["Giren ürün"] == "1"
+    table = next(d.value for d in at.dataframe if "Durum" in d.value.columns).set_index("Kod")
+    assert table.loc["ESKI", "Durum"] == "Çıktı"
+    at.session_state["gecmis_gorunum"] = "Rapor"
+    at.run()
+    next(b for b in at.button if b.label == "Grafiklerle aç").click().run()
+    assert not at.exception and at.session_state["sonuc"]["pozisyonlar"]
+
+
+def test_market_analysis_page(root):
+    folder = root / "data" / "analysis" / dt.date.today().isoformat()
+    folder.mkdir(parents=True)
+    analysis = {
+        "tarih": dt.date.today().isoformat(), "paket": "paket.json", "ozet": "Deneme özeti. " * 10,
+        "rejim": {"para_politikasi": "sikilasma", "enflasyon": "yatay", "kur": "stabil", "risk_istahi": "dusuk", "aciklama": "Deneme için yazılmış rejim açıklaması."},
+        "varlik_gorunumu": {a: {"gorus": "notr", "gerekce": f"{a} gerekçesi, deneme metni"} for a in ("tl_sabit", "doviz", "altin", "hisse", "diger")},
+        "taktik": {"tl_sabit": 5, "hisse": -5}, "sektor_gorusleri": {"Bankacılık": -0.25}, "strateji_onerisi": "kalite",
+        "strateji_gerekcesi": "Deneme için yazılmış gerekçe.", "senaryolar": [{"ad": n, "olasilik": o, "aciklama": "Deneme senaryosu açıklaması.", "portfoy_etkisi": "Deneme senaryosu etkisi."}
+                                                  for n, o in (("baz", 0.5), ("olumlu", 0.25), ("olumsuz", 0.25))],
+        "riskler": ["Deneme riski, bir", "Deneme riski, iki", "Deneme riski, üç"],
+        "kaynaklar": [{"baslik": f"Kaynak {i}", "url": f"https://example.com/{i}", "tarih": dt.date.today().isoformat()} for i in range(5)]}
+    (folder / "analiz.json").write_text(json.dumps(analysis), encoding="utf-8")
+    at = page("page_konjonktur")
+    assert not at.warning, texts(at.warning)
+    assert [m.value for m in at.metric] == ["%50", "%25", "%25"]
+    assert "hisse gerekçesi" in texts(at.caption) and "Sıkılaşma" in texts(at.markdown)
 
 
 def test_real_data_folder_is_not_used(root):

@@ -7,7 +7,7 @@ import pytest
 
 from investor import store
 from investor.engine.rules import load_rules
-from investor.izleme import fiyat, isabet, portfoy, uyari
+from investor.izleme import fiyat, gecmis, isabet, karsilastir, kontrol, portfoy, uyari
 
 D1, D2, D3 = dt.date(2026, 10, 1), dt.date(2026, 11, 2), dt.date(2026, 12, 1)
 
@@ -180,7 +180,58 @@ def test_evaluate_run(con, tmp_path):
     assert e["bist100u_gecen"] == 0 and e["hisse_sayisi"] == 1
     assert e["kapsam_yuzde"] == 100
 
+    d = isabet.daily(con, run)
+    assert d.index[0].date() == D1 and list(d.iloc[0]) == [0, 0, 0]
+    assert d["portfoy"].iloc[-1] == pytest.approx(e["portfoy"])
+    assert d["pasif"].iloc[-1] == pytest.approx(e["pasif_kiyas"]) and d["bist100"].iloc[-1] == pytest.approx(0.10)
+
+
+def test_compare_runs():
+    def run(**w):
+        return {"pozisyonlar": [{"kod": k, "ad": k, "dilim": "hisse", "agirlik": v} for k, v in w.items()]}
+    df = karsilastir.compare(run(A=50, B=30, C=20), run(A=50.2, B=20, D=29.8)).set_index("kod")
+    assert df["durum"].to_dict() == {"D": "girdi", "C": "çıktı", "B": "değişti", "A": "aynı"}
+    assert list(df.index) == ["D", "C", "B", "A"] and df.loc["B", "fark"] == pytest.approx(-10)
+    assert karsilastir.weights(run(A=60, B=40)) == {"tl_sabit": 0, "doviz": 0, "altin": 0, "hisse": 100, "diger": 0}
+
 
 def test_monitoring_rules_present():
     m = load_rules()["monitoring"]
     assert {"class_drift_points", "review_days", "stock_drop_from_cost", "min_days_for_accuracy"} <= set(m)
+
+
+# --- Portföy geçmişi ve kontrol listesi --------------------------------------------------------
+
+def test_history_matches_valuation_and_ignores_cash_flows(con):
+    t = tx((D1, "fon", "PPF", "al", 1000, 1.00), (D2, "fon", "PPF", "al", 5000, 1.03), (D3, "fon", "PPF", "sat", 2000, 1.06))
+    h = gecmis.history(con, t)
+    assert h.index[0].date() == D1 and h.index[-1].date() == D3
+    assert h["deger"].iloc[-1] == pytest.approx(portfoy.value(con, t).total) == pytest.approx(4000 * 1.06)
+    assert h["yatirilan"].iloc[-1] == pytest.approx(1000 + 5150 - 2120)
+    assert h["portfoy"].iloc[-1] == pytest.approx(0.06)  # para eklemek ve çekmek getiriyi değiştirmez
+    assert h["bist100"].iloc[-1] == pytest.approx(0.10)
+    assert h["para_piyasasi"].iloc[-1] == pytest.approx(isabet.money_market_return(con, D1, D3)) == pytest.approx(0.06)
+
+
+def test_history_survives_full_exit_and_missing_price(con):
+    t = tx((D1, "hisse", "THYAO", "al", 10, 100), (D2, "hisse", "THYAO", "sat", 15, 110),
+           (D3, "hisse", "YOKTUR", "al", 1, 50))
+    h = gecmis.history(con, t)
+    assert h.loc[pd.Timestamp(D2), "deger"] == 0 and h["deger"].iloc[-1] == 50
+    assert h["portfoy"].iloc[-1] == pytest.approx(0.10)  # 100'den alındı, 110'dan satıldı (kapanış 90 olsa da)
+    assert gecmis.history(con, tx()).empty
+
+
+def test_checklist_follows_alerts(con):
+    rules = load_rules()
+    v = portfoy.value(con, tx((D1, "hisse", "THYAO", "al", 10, 100), (D1, "fon", "PPF", "al", 100, 1.00)))
+    alerts = uyari.check(con, v, None, rules=rules, today=D3)
+    items = {i["kural"]: i for i in kontrol.checklist(alerts, v, None, rules)}
+    state = {k.split(" en ")[0]: i["durum"] for k, i in items.items()}
+    assert state["Tek hissenin portföydeki payı"] == "uyari" and state["Tek fonun portföydeki payı"] == "gecti"
+    assert state["Hedef öneri 90 günden yeni"] == "atlandi"
+    assert next(i for k, i in items.items() if k.startswith("Maliyetine"))["durum"] == "uyari"  # 100 -> 75
+    known = {"sapma", "oneri_yasi", "tek_hisse", "tek_fon", "sektor", "maliyet", "eleme", "kap", "fiyat", "konjonktur", ""}
+    assert {a["kural"] for a in alerts} <= known
+    shown = [m for i in items.values() for m in i["mesajlar"]]
+    assert all(a["mesaj"] in shown for a in alerts if a["seviye"] == "uyari")

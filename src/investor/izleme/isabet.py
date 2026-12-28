@@ -56,6 +56,23 @@ def money_market_return(con: duckdb.DuckDBPyConnection, start: dt.date, end: dt.
     return float((df["p1"] / df["p0"] - 1).median())
 
 
+def money_market_series(con: duckdb.DuckDBPyConnection, start: dt.date) -> pd.Series:
+    """money_market_return'ün gün gün hâli: başlangıçtan bu yana getiri medyanı (aynı fonlar)."""
+    funds = con.execute("SELECT code, title FROM funds").fetchall()
+    codes = [c for c, t in funds if classify_fund(t)[0] == "para_piyasasi" and not classify_fund(t)[2]]
+    df = con.execute("SELECT date, code, price, aum FROM fund_prices WHERE list_contains(?, code) AND price > 0 ORDER BY date",
+                     [codes]).df()
+    if df.empty:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    aum = df.groupby("code")["aum"].last()
+    p = df[df["code"].isin(aum[aum >= MMF_MIN_AUM].index)].pivot(index="date", columns="code", values="price")
+    p.index = pd.to_datetime(p.index)
+    p = p.reindex(p.index.union([pd.Timestamp(start)])).ffill()
+    p = p[p.index >= pd.Timestamp(start)]
+    p = p.loc[:, p.iloc[0].notna()]
+    return (p / p.iloc[0] - 1).median(axis=1)
+
+
 def benchmarks(con: duckdb.DuckDBPyConnection, start: dt.date, end: dt.date | None = None) -> dict[str, float | None]:
     return {
         "bist100": _ret(fiyat._yahoo(con, "XU100.IS", False), start, end),
@@ -98,7 +115,7 @@ def evaluate(con: duckdb.DuckDBPyConnection, run_id: str, run: dict[str, Any] | 
     eq = ok[ok["tur"] == "hisse"]
     beat = int((eq["getiri"] > b["bist100"]).sum()) if b["bist100"] is not None and len(eq) else None
     last_day = fiyat.at(fiyat._yahoo(con, "XU100.IS", False), end)[1]
-    days = (last_day.date() - start).days if last_day is not None else 0
+    days = max((last_day.date() - start).days, 0) if last_day is not None else 0
     return {
         "oneri": run_id, "tarih": start, "gun": days,
         "risk_sinifi": run["risk"]["risk_class"], "strateji": run["strateji"]["etiket"],
@@ -110,6 +127,45 @@ def evaluate(con: duckdb.DuckDBPyConnection, run_id: str, run: dict[str, Any] | 
         "kapsam_yuzde": covered,
         "pozisyonlar": pos,
     }
+
+
+def daily(con: duckdb.DuckDBPyConnection, run: dict[str, Any]) -> pd.DataFrame:
+    """Önerinin, pasif kıyasın ve BIST 100'ün gün gün getirisi; son gün evaluate ile aynıdır."""
+    vt = run.get("veri_tarihleri") or {}
+    start = dt.date.fromisoformat((vt.get("fiyatlar") or run["olusturma"])[:10])
+    fund_start = dt.date.fromisoformat((vt.get("fonlar") or run["olusturma"])[:10])
+    bist = fiyat._yahoo(con, "XU100.IS", False)
+    columns = ["portfoy", "pasif", "bist100"]
+    if bist.empty or bist.index[-1].date() <= start:
+        return pd.DataFrame(columns=columns, dtype=float)
+    held = []
+    for p in run["pozisyonlar"]:
+        tur = "hisse" if p["tur"] == "hisse" else "fon"
+        s = fiyat.series(con, tur, p["kod"], adjusted=True)
+        base = fiyat.at(s, start if tur == "hisse" else fund_start)[0]
+        if base:
+            held.append((p.get("gercek_agirlik") or p.get("agirlik") or 0.0, s / base - 1))
+    # evaluate'te uç gün verilmez: her seri kendi son fiyatına kadar gider
+    end = max([bist.index[-1], *(s.index[-1] for _, s in held)])
+    days = pd.date_range(start, end)
+
+    def on_days(s: pd.Series) -> pd.Series:
+        return s.reindex(s.index.union(days)).ffill().reindex(days)
+
+    def since_start(s: pd.Series) -> pd.Series | None:
+        base = fiyat.at(s, start)[0]
+        return on_days(s / base - 1) if base else None
+
+    total = sum(w for w, _ in held)
+    marks = {"bist100": since_start(bist), "para_piyasasi": on_days(money_market_series(con, start)),
+             "usdtry": since_start(fiyat.series(con, "doviz", "USD")),
+             "gram_altin": since_start(fiyat.series(con, "altin", "GRAM"))}
+    marks = {k: None if s is None or s.isna().all() else s for k, s in marks.items()}
+    return pd.DataFrame({
+        "portfoy": sum(w * on_days(s) for w, s in held) / total if total else None,
+        "pasif": passive(run["dagilim"]["gerceklesen"], marks),
+        "bist100": marks["bist100"],
+    }, index=days, columns=columns)
 
 
 def evaluate_all(con: duckdb.DuckDBPyConnection, end: dt.date | None = None) -> pd.DataFrame:

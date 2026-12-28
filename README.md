@@ -49,16 +49,19 @@ açılan pencere kapanınca uygulama durur. Zaten çalışıyorsa yalnızca tara
 ```
 
 Tarayıcıda http://localhost:8501 açılır. Sayfalar:
+- **Genel bakış:** piyasa özeti, portföyün değeri ve getirisi, son öneri, dikkat isteyen uyarılar, veri tazeliği.
 - **Öneri:** profil soruları (her seferinde, son cevaplar varsayılan), getiri ölçütü, tutar, faizsiz tercih,
   strateji (konjonktür analizinin önerisi ★ ile işaretli) ya da elle faktör ağırlıkları, hariç sektör/hisse.
-  Sonuç: risk sınıfı, varlık dağılımı, pozisyonlar (TL tutarı ve lot), gerekçeler, karar izi; rapor indirilebilir.
-- **Portföy:** gerçek işlemlerin kaydı (al/sat), güncel değer ve kâr/zarar, hedef öneriye göre sapma ve
+  Form üç adımdır. Sonuç: risk sınıfı, varlık dağılımı, pozisyonlar (TL tutarı ve lot), gerekçeler, karar izi; rapor
+  indirilebilir. Bir satıra tıklayınca fiyat grafiği, endeks kıyası ve faktör puanları açılır.
+- **Portföy:** gerçek işlemlerin kaydı (al/sat), güncel değer ve kâr/zarar, BIST 100 ve para piyasasıyla
+  getiri kıyası (zaman ağırlıklı, temettü hariç), kural kontrol listesi, hedef öneriye göre sapma ve
   hedefe dönmek için TL tutarları, yeniden dengeleme ve gözden geçirme uyarıları. Bir öneriyi tek tıkla aktarabilirsin.
 - **İsabet:** her geçmiş öneri bugüne kadar tutulsaydı ne getirirdi; aynı dağılımın endekslerle kurulmuş hâliyle
   (pasif kıyas), BIST 100, para piyasası, USD/TRY ve gram altınla karşılaştırma.
-- **Konjonktür:** veri paketi oluşturma, geçerli analizin özeti ve tam raporu.
-- **Geçmiş:** kaydedilmiş önerilerin raporları.
-- **Veri:** veri tarihleri, güncelleme kaydı ve "Verileri güncelle" düğmesi.
+- **Konjonktür:** geçerli analizin görünümü, ağırlık kaydırmaları, senaryoları ve tam raporu; veri paketi oluşturma.
+- **Geçmiş:** kaydedilmiş önerilerin raporları ve iki önerinin karşılaştırması.
+- **Veri:** her kaynağın tarihi ve güncelliği, güncelleme kaydı ve "Verileri güncelle" düğmesi.
 
 ## Öneri üretme (kural motoru)
 
